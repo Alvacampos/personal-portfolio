@@ -1,6 +1,7 @@
 export { default as Briefcase } from './Briefcase';
 export { default as Education } from './Education';
 export { default as GithubIcon } from './GithubIcon';
+export { default as GraduationCap } from './GraduationCap';
 export { default as Home } from './Home';
 export { default as LinkedinIcon } from './LinkedinIcon';
 export { default as Mail } from './Mail';

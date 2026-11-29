@@ -15,6 +15,7 @@ const ROUTES = [
   { name: 'skills-detail', path: '/skills/3' },
   { name: 'education-index', path: '/education' },
   { name: 'education-detail', path: '/education/degree' },
+  { name: 'degree', path: '/degree' },
   { name: 'projects-index', path: '/projects' },
   { name: 'projects-detail', path: '/projects/avant' },
   { name: 'contact', path: '/contact' },

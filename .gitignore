@@ -6,6 +6,10 @@ node_modules
 .env
 .dev.vars
 
+# UBP student-portal probe/sync (scripts/ubp/) — credentials + raw personal academic data
+.env.ubp
+.ubp-cache/
+
 .wrangler
 .react-router
 

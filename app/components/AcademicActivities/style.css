@@ -1,0 +1,108 @@
+.academic-activities {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+
+  &__title {
+    margin: 0;
+    font-size: var(--font-20);
+  }
+
+  &__lead,
+  &__empty {
+    margin: 0;
+    font-size: var(--font-14);
+    color: var(--fg-muted);
+  }
+
+  &__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--border-8);
+  }
+
+  /* Phones: code + evaluation on line one, "result → status" on line two. */
+  &__row {
+    display: grid;
+    grid-template-columns: 3.5rem 1fr;
+    gap: var(--space-4) var(--space-8);
+    align-items: baseline;
+    padding: var(--space-12);
+
+    & + & {
+      border-top: 1px solid var(--border-default);
+    }
+  }
+
+  &__code {
+    font-family: 'Monaspace Neon', ui-monospace, 'SF Mono', monospace;
+    font-size: var(--font-12);
+    font-weight: var(--weight-700);
+    color: var(--accent);
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
+  }
+
+  &__name {
+    font-size: var(--font-14);
+    color: var(--fg-base);
+  }
+
+  &__outcome {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4) var(--space-12);
+  }
+
+  &__result {
+    font-family: 'Monaspace Neon', ui-monospace, 'SF Mono', monospace;
+    font-size: var(--font-12);
+    font-weight: var(--weight-700);
+    color: var(--fg-base);
+  }
+
+  &__result--approved {
+    color: var(--degree-approved);
+  }
+
+  &__result--pendingReview,
+  &__result--pending {
+    color: var(--degree-review);
+  }
+
+  &__closes {
+    font-weight: normal;
+    color: var(--fg-muted);
+  }
+
+  &__unlocks {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-8);
+  }
+
+  &__arrow {
+    color: var(--fg-muted);
+  }
+}
+
+/* Tablet+: a single aligned row — code · evaluation · result · → subject status. */
+@media screen and (min-width: $bp-md) {
+  .academic-activities__row {
+    grid-template-columns: 4rem minmax(0, 1fr) minmax(8rem, auto) minmax(12rem, auto);
+    align-items: center;
+  }
+
+  .academic-activities__outcome {
+    display: contents;
+  }
+}

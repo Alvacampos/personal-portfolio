@@ -28,3 +28,6 @@ lighthouse-reports/
 
 # Storybook static build
 storybook-static/
+
+# UBP probe output (gitignored)
+.ubp-cache/

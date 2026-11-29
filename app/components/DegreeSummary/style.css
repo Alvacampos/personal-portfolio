@@ -1,0 +1,145 @@
+.degree-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  padding: var(--space-16);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--border-8);
+
+  &__headline {
+    margin: 0;
+    font-size: var(--font-16);
+    font-weight: var(--weight-700);
+    line-height: 1.4;
+    color: var(--fg-base);
+  }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-8);
+    margin: 0;
+    font-family: 'Monaspace Neon', ui-monospace, 'SF Mono', monospace;
+    font-size: var(--font-14);
+    color: var(--fg-muted);
+  }
+
+  &__average {
+    color: var(--fg-base);
+    font-weight: var(--weight-700);
+  }
+
+  &__synced--stale {
+    color: var(--degree-review);
+  }
+
+  &__sep {
+    color: var(--accent);
+    font-weight: var(--weight-700);
+  }
+
+  /* Cell gap + radius mirror TenureHeatmap (3px / 2px); 16px cells on phones, the heatmap's
+   * 22px from $bp-md up. */
+  &__strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-12);
+  }
+
+  &__strip-group {
+    display: inline-flex;
+    gap: 3px;
+  }
+
+  &__cell {
+    width: 16px;
+    height: 16px;
+    border-radius: 2px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-default);
+    box-sizing: border-box;
+  }
+
+  &__cell--approved {
+    background: var(--degree-approved);
+    border-color: transparent;
+  }
+
+  /* Partial fills echo the badge shapes, so the strip isn't colour-only either. */
+  &__cell--regular {
+    background: linear-gradient(to top, var(--degree-regular) 0 75%, var(--bg-elevated) 75% 100%);
+    border-color: var(--degree-regular);
+  }
+
+  &__cell--regularity-pending {
+    background: linear-gradient(to top, var(--degree-review) 0 50%, var(--bg-elevated) 50% 100%);
+    border-color: var(--degree-review);
+  }
+
+  &__cell--unknown {
+    border-style: dashed;
+  }
+
+  &__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-8) var(--space-20);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__next {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding-top: var(--space-12);
+    border-top: 1px solid var(--border-default);
+  }
+
+  &__next-row {
+    margin: 0;
+    font-size: var(--font-14);
+  }
+
+  &__next-label {
+    color: var(--fg-muted);
+  }
+
+  &__code-link {
+    font-family: 'Monaspace Neon', ui-monospace, 'SF Mono', monospace;
+    font-weight: var(--weight-700);
+    color: var(--accent);
+    text-decoration: none;
+    padding: 0 var(--space-4);
+    border-radius: var(--border-4);
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+      background: var(--accent-muted);
+      color: var(--accent-on-muted);
+    }
+  }
+
+  & .degree-summary__next-row .degree-summary__sep {
+    margin: 0 var(--space-4);
+  }
+}
+
+@media screen and (min-width: $bp-md) {
+  .degree-summary {
+    padding: var(--space-20);
+
+    &__headline {
+      font-size: var(--font-20);
+    }
+
+    &__cell {
+      width: 22px;
+      height: 22px;
+    }
+  }
+}

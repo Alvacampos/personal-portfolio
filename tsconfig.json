@@ -28,6 +28,9 @@
     "target": "ES2022",
     "strict": true,
     "allowJs": true,
+    // app/utils/ubp/* import each other with `.ts` extensions so the same files also run
+    // under plain Node (scripts/ubp/*.mjs, native type stripping). Requires noEmit.
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     // No `baseUrl` — deprecated in TS 6, removal in 7. `paths` resolves

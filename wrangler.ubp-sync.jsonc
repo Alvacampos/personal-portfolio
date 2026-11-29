@@ -1,0 +1,33 @@
+{
+  // Dedicated UBP degree-sync Worker — holds the UBP_USER / UBP_PASSWORD secrets so the public
+  // site Worker (wrangler.jsonc) never does. See workers/ubp-sync.ts and
+  // docs/degree-section-investigation.md §14.2 (S1).
+  //
+  //   npx wrangler deploy -c wrangler.ubp-sync.jsonc
+  //   npx wrangler secret put UBP_USER -c wrangler.ubp-sync.jsonc
+  //   npx wrangler secret put UBP_PASSWORD -c wrangler.ubp-sync.jsonc
+  //   npx wrangler dev -c wrangler.ubp-sync.jsonc --test-scheduled   (+ curl /__scheduled)
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gonzalo-alvarez-campos-cv-ubp-sync",
+  "main": "./workers/ubp-sync.ts",
+  // Keep in step with wrangler.jsonc (the CI freshness check covers both files).
+  "compatibility_date": "2026-06-01",
+  // No HTTP surface: the only way in is the Cron Trigger.
+  "workers_dev": false,
+  "preview_urls": false,
+  // Twice a day: grades change weekly at most; fewer logins = smaller footprint (§14.2 S6).
+  "triggers": {
+    "crons": ["17 */12 * * *"],
+  },
+  "observability": {
+    "enabled": true,
+  },
+  // Same namespace the site reads as RATELIMIT_KV (key `ubp:degree-progress:v1`).
+  "kv_namespaces": [
+    {
+      "binding": "DEGREE_KV",
+      "id": "59ab728758e24f2a91706b8b502ad72a",
+      "preview_id": "edf739a3760848b7a696cec78f21eca0",
+    },
+  ],
+}

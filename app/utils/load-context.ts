@@ -1,5 +1,8 @@
 import { RouterContextProvider } from 'react-router';
 
+import { DEGREE_PROGRESS_FIXTURE } from '~/data/degree-progress-fixture';
+import { DEGREE_KV_KEY } from '~/utils/ubp/store';
+
 // Cloudflare bindings surfaced to route loaders/actions.
 // `workers/app.ts` attaches these to the RouterContextProvider as plain
 // properties (`cloudflare`, `cspNonce`); route code reads them via
@@ -19,9 +22,20 @@ export type AppLoadContext = Readonly<RouterContextProvider> & {
 // for the /contact action's rate-limit read/write to not throw. Env
 // vars come from wrangler.jsonc `vars` at prod runtime; in Vite dev
 // we fall back to sane placeholders so the action code can run.
-const DEV_KV_MAP = new Map<string, string>();
+const DEV_KV_MAP = new Map<string, string>([
+  // /degree reads the UBP snapshot the sync Worker writes in prod. Dev, Playwright and the
+  // visual baselines get the SYNTHETIC fixture instead (never real grades). `syncedAt` is
+  // pinned to boot time so the "may be out of date" hint never flips on the visual baseline.
+  [
+    DEGREE_KV_KEY,
+    JSON.stringify({ ...DEGREE_PROGRESS_FIXTURE, syncedAt: new Date().toISOString() }),
+  ],
+]);
 const DEV_STUB_KV = {
-  get: async (k: string) => DEV_KV_MAP.get(k) ?? null,
+  get: async (k: string, type?: string) => {
+    const v = DEV_KV_MAP.get(k) ?? null;
+    return v !== null && type === 'json' ? JSON.parse(v) : v;
+  },
   put: async (k: string, v: string) => {
     DEV_KV_MAP.set(k, v);
   },

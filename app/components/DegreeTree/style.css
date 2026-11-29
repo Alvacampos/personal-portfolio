@@ -1,0 +1,220 @@
+/* GitHub file-tree look built from nested <details>. Connectors are CSS borders (not
+ * box-drawing glyphs) so they line up in any font, zoom level and wrap (§12.5). */
+.degree-tree {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+
+  &__title {
+    margin: 0;
+    font-size: var(--font-20);
+  }
+
+  &__years,
+  &__semesters,
+  &__subjects,
+  &__evaluations {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__years {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--border-8);
+    padding: var(--space-8);
+  }
+
+  /* Child levels hang off a vertical guide line, like a file tree. */
+  &__semesters,
+  &__subjects {
+    margin-left: var(--space-8);
+    padding-left: var(--space-12);
+    border-left: 1px solid var(--border-default);
+  }
+
+  &__summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-4) var(--space-12);
+    padding: var(--space-8);
+    border-radius: var(--border-6);
+    cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    /* Disclosure chevron — rotates when open. */
+    &::before {
+      content: '';
+      flex-shrink: 0;
+      align-self: center;
+      width: 6px;
+      height: 6px;
+      border-right: 2px solid var(--fg-muted);
+      border-bottom: 2px solid var(--fg-muted);
+      transform: rotate(-45deg);
+      transition: transform 120ms ease;
+    }
+
+    &:hover {
+      background: var(--bg-elevated);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+  }
+
+  &__node[open] > &__summary::before {
+    transform: rotate(45deg);
+  }
+
+  &__summary-title {
+    font-weight: var(--weight-700);
+    color: var(--fg-base);
+  }
+
+  &__count,
+  &__hint {
+    font-family: 'Monaspace Neon', ui-monospace, 'SF Mono', monospace;
+    font-size: var(--font-12);
+    color: var(--fg-muted);
+  }
+
+  &__count {
+    color: var(--fg-base);
+  }
+
+  &__subject {
+    padding: var(--space-8);
+    border-radius: var(--border-6);
+    scroll-margin-top: var(--space-80);
+
+    /* Landing spot for "Next up" deep links. */
+    &:target {
+      background: var(--accent-muted);
+      box-shadow: inset 2px 0 0 var(--accent);
+    }
+
+    &:target .degree-tree__name {
+      color: var(--accent-on-muted);
+    }
+  }
+
+  /* Phones: code + name on one line, status (+ final grade) below. */
+  &__subject-row {
+    display: grid;
+    grid-template-columns: 3.5rem 1fr;
+    gap: var(--space-4) var(--space-8);
+    align-items: baseline;
+  }
+
+  &__code {
+    font-family: 'Monaspace Neon', ui-monospace, 'SF Mono', monospace;
+    font-size: var(--font-12);
+    font-weight: var(--weight-700);
+    color: var(--fg-muted);
+  }
+
+  &__name {
+    font-size: var(--font-14);
+    color: var(--fg-base);
+    line-height: 1.4;
+  }
+
+  &__status {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4) var(--space-12);
+  }
+
+  &__grade {
+    font-family: 'Monaspace Neon', ui-monospace, 'SF Mono', monospace;
+    font-size: var(--font-12);
+    font-weight: var(--weight-700);
+    color: var(--fg-base);
+  }
+
+  /* Evaluations: the "what unlocks the final" children of a subject. */
+  &__evaluations {
+    margin: var(--space-4) 0 0 calc(3.5rem + var(--space-8));
+    padding-left: var(--space-12);
+    border-left: 1px dashed var(--border-default);
+  }
+
+  &__evaluation {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-4) var(--space-12);
+    padding: var(--space-4) 0;
+    font-size: var(--font-12);
+  }
+
+  &__evaluation-name {
+    color: var(--fg-muted);
+  }
+
+  &__result {
+    font-family: 'Monaspace Neon', ui-monospace, 'SF Mono', monospace;
+    font-weight: var(--weight-700);
+    color: var(--fg-base);
+  }
+
+  &__result--approved {
+    color: var(--degree-approved);
+  }
+
+  /* Modifier = the raw result status (camelCase, from the schema enum). */
+  &__result--pendingReview {
+    color: var(--degree-review);
+  }
+
+  &__result--failed {
+    color: var(--fg-muted);
+  }
+
+  &__sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Tablet+: one row per subject — code · name · status/grade (right-aligned). */
+@media screen and (min-width: $bp-md) {
+  .degree-tree {
+    &__subject-row {
+      grid-template-columns: 4rem 1fr auto;
+    }
+
+    &__status {
+      grid-column: auto;
+      justify-content: flex-end;
+    }
+
+    &__evaluations {
+      margin-left: calc(4rem + var(--space-8));
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .degree-tree__summary::before {
+    transition: none;
+  }
+}
