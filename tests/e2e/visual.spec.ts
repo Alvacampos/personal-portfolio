@@ -85,6 +85,8 @@ const ROUTES = [
   { name: 'home', path: '/' },
   { name: 'education-index', path: '/education' },
   { name: 'education-detail', path: '/education/degree' },
+  // Synthetic fixture via the dev stub KV — never real grades (§14.1 decision 5).
+  { name: 'degree', path: '/degree' },
   { name: 'skills-detail', path: '/skills/1' },
   { name: 'contact', path: '/contact' },
 ];
@@ -107,7 +109,11 @@ test.describe('Visual regression', () => {
       // for now — if a future regression is the QR breaking, the
       // behavioural specs will catch it via the LinkedIn link. (No-op
       // on mobile where the QR is `display: none`.)
-      const masks = [page.locator('.navbar-component__qr')];
+      // /degree's "Synced <date>" is the dev stub's boot time, so it changes daily.
+      const masks = [
+        page.locator('.navbar-component__qr'),
+        page.locator('.degree-summary__synced'),
+      ];
 
       await expect(page).toHaveScreenshot(`${name}.png`, {
         fullPage: true,

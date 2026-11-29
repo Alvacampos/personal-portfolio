@@ -8,6 +8,8 @@
     "build:svg": "svgo -f ./app/assets/icons",
     "build:icons": "npx @svgr/cli --config-file ./svgr.config.cjs -- ./app/assets/icons",
     "build:og": "node scripts/render-og-image.mjs",
+    "ubp:sync": "node scripts/ubp/sync.mjs",
+    "ubp:import": "node scripts/ubp/import-har.mjs",
     "deploy": "npm run build && wrangler deploy",
     "dev": "react-router dev",
     "lint": "run-s lint:*",

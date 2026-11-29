@@ -58,6 +58,8 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     description: localized(raw, 'description', locale),
     skills: raw.skills,
     inProgress: raw.endDate > todayYearMonth,
+    // Only the bachelor's has a live UBP sync behind it (/degree).
+    hasLiveProgress: key === 'degree',
   };
 
   return data(
@@ -96,7 +98,16 @@ export function ErrorBoundary() {
 export default function EducationDetail() {
   const { data } = useLoaderData<typeof loader>();
   const { formatMessage } = useIntl();
-  const { title, startLabel, endLabel, institution, description, skills, inProgress } = data;
+  const {
+    title,
+    startLabel,
+    endLabel,
+    institution,
+    description,
+    skills,
+    inProgress,
+    hasLiveProgress,
+  } = data;
 
   return (
     <div className={getClasses()}>
@@ -127,6 +138,11 @@ export default function EducationDetail() {
           </>
         )}
       </p>
+      {hasLiveProgress && (
+        <Link to="/degree" className={getClasses('live-link')}>
+          <FormattedMessage id="DEGREE_LIVE_PROGRESS_LINK" /> <span aria-hidden="true">→</span>
+        </Link>
+      )}
       <div className={getClasses('bottom-grid')}>
         <div className={getClasses('description')}>
           <Card title={formatMessage({ id: 'DESCRIPTION' })} texts={[description]} />

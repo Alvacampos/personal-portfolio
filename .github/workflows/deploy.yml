@@ -71,3 +71,16 @@ jobs:
           # `wrangler deploy` reads main + assets + bindings from
           # wrangler.jsonc. No extra flags needed.
           command: deploy
+
+      # Second Worker: the UBP degree sync (Cron Trigger only, no HTTP
+      # surface). Separate so the institutional UBP password never sits
+      # in the site Worker's isolate — see workers/ubp-sync.ts. Its
+      # secrets (UBP_USER / UBP_PASSWORD) are set once by hand with
+      # `wrangler secret put … -c wrangler.ubp-sync.jsonc`; without them
+      # the cron logs "disabled" and does nothing.
+      - name: Deploy UBP degree-sync Worker
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy -c wrangler.ubp-sync.jsonc

@@ -5,6 +5,7 @@ import {
   Briefcase,
   Education,
   GithubIcon,
+  GraduationCap,
   Home,
   LinkedinIcon,
   Mail,
@@ -26,6 +27,7 @@ const MAIN_NAV = [
   { url: './skills', labelId: 'CV', leftIcon: Paper },
   { url: './projects', labelId: 'PROJECTS', leftIcon: Briefcase },
   { url: './education', labelId: 'EDUCATION', leftIcon: Education },
+  { url: './degree', labelId: 'DEGREE', leftIcon: GraduationCap },
   { url: './contact', labelId: 'CONTACT', leftIcon: Mail },
 ] as const;
 

@@ -84,35 +84,42 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Fail if wrangler.jsonc compat_date is older than 365 days
+      - name: Fail if a wrangler config's compat_date is older than 365 days
         run: |
           node <<'EOF'
           const fs = require('node:fs');
-          const src = fs.readFileSync('wrangler.jsonc', 'utf8');
-          // Turn JSONC into JSON: strip line comments (both leading-
-          // whitespace and inline `... // note`) and drop trailing
-          // commas before `]` / `}`. Regex-based; good enough for our
-          // small config and avoids adding a jsonc-parser dep just for
-          // this check.
-          const stripped = src
-            .replace(/\/\/.*$/gm, '')
-            .replace(/,(\s*[}\]])/g, '$1');
-          const config = JSON.parse(stripped);
-          const compat = config.compatibility_date;
-          if (!compat) {
-            console.error('wrangler.jsonc has no compatibility_date');
-            process.exit(1);
+          // Both Workers: the site (wrangler.jsonc) and the UBP degree sync
+          // (wrangler.ubp-sync.jsonc).
+          let failed = false;
+          for (const file of ['wrangler.jsonc', 'wrangler.ubp-sync.jsonc']) {
+            const src = fs.readFileSync(file, 'utf8');
+            // Turn JSONC into JSON: strip line comments (both leading-
+            // whitespace and inline `... // note`) and drop trailing
+            // commas before `]` / `}`. Regex-based; good enough for our
+            // small configs and avoids adding a jsonc-parser dep just for
+            // this check.
+            const stripped = src
+              .replace(/\/\/.*$/gm, '')
+              .replace(/,(\s*[}\]])/g, '$1');
+            const config = JSON.parse(stripped);
+            const compat = config.compatibility_date;
+            if (!compat) {
+              console.error(`${file} has no compatibility_date`);
+              failed = true;
+              continue;
+            }
+            const compatMs = new Date(compat + 'T00:00:00Z').getTime();
+            const ageDays = Math.floor((Date.now() - compatMs) / (24 * 60 * 60 * 1000));
+            console.log(`${file}: compat_date=${compat} (${ageDays} days old)`);
+            const MAX_DAYS = 365;
+            if (ageDays > MAX_DAYS) {
+              console.error(`${file}: compat_date is ${ageDays} days old (max ${MAX_DAYS}).`);
+              console.error(`Bump ${file} compatibility_date to a recent date and`);
+              console.error('verify the Worker still boots (wrangler dev).');
+              failed = true;
+            }
           }
-          const compatMs = new Date(compat + 'T00:00:00Z').getTime();
-          const ageDays = Math.floor((Date.now() - compatMs) / (24 * 60 * 60 * 1000));
-          console.log(`compat_date=${compat} (${ageDays} days old)`);
-          const MAX_DAYS = 365;
-          if (ageDays > MAX_DAYS) {
-            console.error(`compat_date is ${ageDays} days old (max ${MAX_DAYS}).`);
-            console.error('Bump wrangler.jsonc compatibility_date to a recent date and');
-            console.error('verify the app still boots (wrangler dev, then hit /).');
-            process.exit(1);
-          }
+          if (failed) process.exit(1);
           EOF
 
   unit-tests:

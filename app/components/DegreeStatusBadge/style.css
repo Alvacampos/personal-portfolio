@@ -1,0 +1,75 @@
+/* Status palette for the /degree section. Shared by DegreeStatusBadge, the DegreeSummary
+ * cell strip and AcademicActivities — they all @import this file (via the route sheet).
+ * Hues follow GitHub's status set so the section reads as part of the same system as the
+ * TenureHeatmap greens; each status also has a distinct SHAPE (see the icon rules below). */
+:root {
+  --degree-approved: #39d353;
+  --degree-regular: #58a6ff;
+  --degree-review: #d29922;
+  --degree-blocked: #6e7681;
+}
+
+[data-theme='light'] {
+  --degree-approved: #1a7f37;
+  --degree-regular: #0969da;
+  --degree-review: #9a6700;
+  --degree-blocked: #8c959f;
+}
+
+.degree-status {
+  --status-color: var(--degree-blocked);
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  font-size: var(--font-14);
+  color: var(--fg-base);
+  white-space: nowrap;
+
+  &--approved {
+    --status-color: var(--degree-approved);
+  }
+
+  &--regular {
+    --status-color: var(--degree-regular);
+  }
+
+  &--regularity-pending {
+    --status-color: var(--degree-review);
+  }
+
+  &__icon {
+    flex-shrink: 0;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid var(--status-color);
+    box-sizing: border-box;
+  }
+
+  /* ● filled */
+  &--approved &__icon {
+    background: var(--status-color);
+  }
+
+  /* ◕ three-quarters: coursework done, only the final left */
+  &--regular &__icon {
+    background: conic-gradient(var(--status-color) 0 75%, transparent 75% 100%);
+  }
+
+  /* ◑ half: coursework submitted, regularity being graded */
+  &--regularity-pending &__icon {
+    background: conic-gradient(var(--status-color) 0 50%, transparent 50% 100%);
+  }
+
+  /* ○ outline (default) for blocked; dashed ring for an unknown status */
+  &--unknown &__icon {
+    border-style: dashed;
+  }
+
+  &__suffix {
+    margin-left: var(--space-4);
+    font-family: 'Monaspace Neon', ui-monospace, 'SF Mono', monospace;
+    color: var(--fg-muted);
+  }
+}

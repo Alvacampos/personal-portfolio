@@ -76,6 +76,11 @@
     <priority>0.5</priority>
   </url>
   <url>
+    <loc>https://gonzalo-alvarez-campos-cv.com/degree</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://gonzalo-alvarez-campos-cv.com/contact</loc>
     <changefreq>yearly</changefreq>
     <priority>0.5</priority>

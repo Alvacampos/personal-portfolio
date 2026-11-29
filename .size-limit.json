@@ -32,7 +32,7 @@
   {
     "name": "total CSS (all route stylesheets, public + /admin)",
     "path": "build/client/assets/style-*.css",
-    "limit": "23.5 KB",
+    "limit": "26 KB",
     "gzip": true
   },
   {
@@ -48,7 +48,7 @@
       "!build/client/assets/TenureHeatmap-*.js",
       "!build/client/assets/TechTree-*.js"
     ],
-    "limit": "170 KB",
+    "limit": "176 KB",
     "gzip": true
   },
   {

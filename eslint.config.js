@@ -220,6 +220,31 @@ export default [
     },
   },
 
+  // 10b. UBP degree sync (app/utils/ubp/*, workers/ubp-sync.ts) — runs in the
+  // dedicated sync Worker next to the institutional UBP password. It must stay
+  // free of npm dependencies so a compromised/auto-merged package can never
+  // execute in that isolate (docs/degree-section-investigation.md §14.2 S1).
+  // Only same-folder relative imports (and the Worker → app/utils/ubp hop)
+  // are allowed. Tests are exempt (vitest, node:crypto for parity checks).
+  {
+    files: ['app/utils/ubp/**/*.ts', 'workers/ubp-sync.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^(?!\\./[\\w.-]+$|\\.\\./app/utils/ubp/[\\w.-]+$)',
+              message:
+                'app/utils/ubp must stay dependency-free (it runs next to the UBP password). Use Web APIs and same-folder imports only.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
   // 11. Prettier compat — disables ESLint rules that conflict with
   // Prettier formatting. Must come last so it overrides everything
   // above. (We DON'T use eslint-plugin-prettier — running Prettier

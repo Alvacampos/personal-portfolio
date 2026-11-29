@@ -59,6 +59,7 @@ remix-portfolio/
 │   │   ├── $.tsx                 # Splat route — RR-native 404 renderer
 │   │   ├── _index/               # /                  → Home
 │   │   ├── contact._index/       # /contact           → Contact form (Zod + Resend + rate limit + CSRF + honeypot)
+│   │   ├── degree._index/        # /degree            → Live UBP degree progress (read-only KV snapshot)
 │   │   ├── education._index/     # /education         → Degrees + certifications grid
 │   │   ├── education.$slug/      # /education/:slug   → Single degree detail
 │   │   ├── projects._index/      # /projects          → Case-studies grid
@@ -66,7 +67,11 @@ remix-portfolio/
 │   │   ├── skills._index/        # /skills            → Work timeline + tech grid + tenure heatmap
 │   │   └── skills.$uuid/         # /skills/:uuid      → Single work-item detail
 │   ├── components/
+│   │   ├── AcademicActivities/   # /degree: current-term evaluations → what each unlocks
 │   │   ├── Card/                 # Generic card (title / texts / itemList / skills / children)
+│   │   ├── DegreeStatusBadge/    # /degree: status = shape + label + colour (+ shared status palette)
+│   │   ├── DegreeSummary/        # /degree: one-sentence status, cell strip, legend, next-up links
+│   │   ├── DegreeTree/           # /degree: years → semesters → subjects via nested <details>
 │   │   ├── DownloadBtn/          # Download CV PDF
 │   │   ├── Input/                # Autocomplete combobox (a11y-compliant)
 │   │   ├── LocaleToggle/         # EN/ES sliding knob (writes cookie + localStorage)
@@ -82,6 +87,8 @@ remix-portfolio/
 │   │   ├── loaded.ts             # Boot-time Zod parse for skills/education/projects JSON
 │   │   ├── skills-schema.ts      # Zod schema + types + loadSkills()
 │   │   ├── education-schema.ts   # Zod schema + types + loadEducation()
+│   │   ├── degree-progress-schema.ts  # Zod read-side contract for the UBP KV snapshot
+│   │   ├── degree-progress-fixture.ts # SYNTHETIC snapshot (dev stub KV, tests, stories)
 │   │   └── projects-schema.ts    # Zod schema + types + loadProjects()
 │   ├── assets/icons/             # Source .svg files (kebab-case)
 │   ├── intl/                     # en-US.json + es-ES.json + locale picker (index.ts)
@@ -92,9 +99,12 @@ remix-portfolio/
 │       ├── utils.tsx             # getClassMaker, formatDate, getSkillHeatmapData, getSkillGroupsForJob, getAllSkillGroups, getSkillSuggestions, localized, getCvUrl
 │       ├── meta.ts               # mergeRouteMeta (per-route title + OG/Twitter merger)
 │       ├── hash-ip.ts            # SHA-256 hex digest of a client IP (rate-limit key builder)
+│       ├── degree.ts             # /degree view-model (current year, next up, stats, staleness)
+│       ├── ubp/                  # UBP portal sync — ADFS login, client, transform, store. ZERO npm deps (ESLint-enforced)
 │       ├── load-context.ts       # AppLoadContext + createAppLoadContext + getCloudflare / getCspNonce
 │       └── nonce-context.tsx     # React context for the per-request CSP nonce (not loader data)
 ├── workers/app.ts                # Cloudflare Worker — serves the RR v8 server build + delegates static assets to `env.ASSETS`
+├── workers/ubp-sync.ts           # Second Worker — UBP degree sync Cron Trigger (holds the UBP secrets; no HTTP surface)
 ├── public/
 │   ├── data/                     # Static JSON consumed by route loaders (education, skills)
 │   ├── robots.txt + sitemap.xml  # SEO basics
@@ -106,6 +116,7 @@ remix-portfolio/
 ├── load-context.ts               # Augments the wrangler-generated `Env` with secret-only bindings (RESEND_API_KEY, ...)
 ├── worker-configuration.d.ts     # Generated `interface Env` (run `npm run cf-typegen`)
 ├── wrangler.jsonc                # Workers config: main, assets, KV bindings, vars, `run_worker_first`
+├── wrangler.ubp-sync.jsonc       # Sync Worker config: cron `17 */12 * * *`, DEGREE_KV (same namespace as RATELIMIT_KV)
 ├── react-router.config.ts        # RR v8 config: `{ ssr: true }`
 ├── vite.config.ts
 ├── tsconfig.json + jsconfig.json # `~/*` → `./app/*`
@@ -119,32 +130,34 @@ remix-portfolio/
 
 From [package.json](package.json):
 
-| Command                      | What it does                                                                       |
-| ---------------------------- | ---------------------------------------------------------------------------------- |
-| `npm run dev`                | `react-router dev` — local dev server on **port 8788**                             |
-| `npm run build`              | `NODE_ENV=production react-router build` — emits `build/client` and `build/server` |
-| `npm run start`              | `wrangler dev` — preview the built bundle locally                                  |
-| `npm run preview`            | `npm run build && wrangler dev`                                                    |
-| `npm run deploy`             | `npm run build && wrangler deploy` — deploys to Cloudflare Workers                 |
-| `npm run typecheck`          | `tsc` (no emit)                                                                    |
-| `npm run typegen`            | `wrangler types` — regenerates `worker-configuration.d.ts` from bindings           |
-| `npm run cf-typegen`         | Alias of the above                                                                 |
-| `npm run lint`               | `run-s lint:*` — runs all linters in sequence                                      |
-| `npm run lint:css`           | `stylelint 'app/**/*.css'`                                                         |
-| `npm run lint:es`            | ESLint over `.js,.jsx,.ts,.tsx`                                                    |
-| `npm run lint:ls`            | `@ls-lint/ls-lint` — file/folder naming rules                                      |
-| `npm run lint:prettier`      | `prettier --check .`                                                               |
-| `npm run build:svg`          | `svgo -f ./app/assets/icons` — optimize source SVGs                                |
-| `npm run build:icons`        | `svgr` over `./app/assets/icons` → `app/components/icons/*.jsx`                    |
-| `npm run build:og`           | `node scripts/render-og-image.mjs` — re-renders per-route OG PNGs                  |
-| `npm test`                   | `vitest run` — unit / component tests                                              |
-| `npm run test:watch`         | `vitest` watch mode                                                                |
-| `npm run test:e2e`           | `playwright test` — chromium + Pixel 7 mobile projects                             |
-| `npm run test:visual`        | Visual-regression spec only (chromium + mobile). Self-skips on macOS — see §11.    |
-| `npm run test:visual:update` | Regenerate visual baselines via the Playwright Docker image.                       |
-| `npm run size`               | `size-limit` — check each `build/` chunk against `.size-limit.json` budgets        |
-| `npm run storybook`          | `storybook dev -p 6006` — local Storybook on port 6006                             |
-| `npm run build-storybook`    | `storybook build` — static build to `storybook-static/`                            |
+| Command                       | What it does                                                                        |
+| ----------------------------- | ----------------------------------------------------------------------------------- |
+| `npm run dev`                 | `react-router dev` — local dev server on **port 8788**                              |
+| `npm run build`               | `NODE_ENV=production react-router build` — emits `build/client` and `build/server`  |
+| `npm run start`               | `wrangler dev` — preview the built bundle locally                                   |
+| `npm run preview`             | `npm run build && wrangler dev`                                                     |
+| `npm run deploy`              | `npm run build && wrangler deploy` — deploys to Cloudflare Workers                  |
+| `npm run typecheck`           | `tsc` (no emit)                                                                     |
+| `npm run typegen`             | `wrangler types` — regenerates `worker-configuration.d.ts` from bindings            |
+| `npm run cf-typegen`          | Alias of the above                                                                  |
+| `npm run lint`                | `run-s lint:*` — runs all linters in sequence                                       |
+| `npm run lint:css`            | `stylelint 'app/**/*.css'`                                                          |
+| `npm run lint:es`             | ESLint over `.js,.jsx,.ts,.tsx`                                                     |
+| `npm run lint:ls`             | `@ls-lint/ls-lint` — file/folder naming rules                                       |
+| `npm run lint:prettier`       | `prettier --check .`                                                                |
+| `npm run build:svg`           | `svgo -f ./app/assets/icons` — optimize source SVGs                                 |
+| `npm run build:icons`         | `svgr` over `./app/assets/icons` → `app/components/icons/*.jsx`                     |
+| `npm run build:og`            | `node scripts/render-og-image.mjs` — re-renders per-route OG PNGs                   |
+| `npm run ubp:sync`            | Local UBP sync (same code as the cron) from `.env.ubp` → `.ubp-cache/` (gitignored) |
+| `npm run ubp:import -- <har>` | Fallback: build the degree snapshot from a portal HAR export (no credentials)       |
+| `npm test`                    | `vitest run` — unit / component tests                                               |
+| `npm run test:watch`          | `vitest` watch mode                                                                 |
+| `npm run test:e2e`            | `playwright test` — chromium + Pixel 7 mobile projects                              |
+| `npm run test:visual`         | Visual-regression spec only (chromium + mobile). Self-skips on macOS — see §11.     |
+| `npm run test:visual:update`  | Regenerate visual baselines via the Playwright Docker image.                        |
+| `npm run size`                | `size-limit` — check each `build/` chunk against `.size-limit.json` budgets         |
+| `npm run storybook`           | `storybook dev -p 6006` — local Storybook on port 6006                              |
+| `npm run build-storybook`     | `storybook build` — static build to `storybook-static/`                             |
 
 > **Always run `npm run typecheck`, `npm run lint`, `npm test`, and (for component changes) `npm run build-storybook` before reporting work as done.**
 
@@ -166,17 +179,18 @@ export function headers({ loaderHeaders }: { loaderHeaders: Headers }) {
 
 Currently used on `/skills` (1h `Cache-Control` + `Vary: Accept-Language, Cookie`). Any new route that wants edge-cache behaviour needs this export too.
 
-| URL                | File                                                                            | Loader / action                                                                                                                                                                                                                                                                            |
-| ------------------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/`                | [app/routes/\_index/index.tsx](app/routes/_index/index.tsx)                     | resolves the CV PDF URL via `getCvUrl(locale)`                                                                                                                                                                                                                                             |
-| `/education`       | [app/routes/education.\_index/index.tsx](app/routes/education._index/index.tsx) | validates `education.json` via Zod once per worker boot (`loadEducation`); resolves `_es` siblings per request via `localized()`. Renders a "Currently studying" badge for entries with `inProgress: true`                                                                                 |
-| `/education/:slug` | [app/routes/education.\$slug/index.tsx](app/routes/education.$slug/index.tsx)   | resolves `slug` to a degree key, localizes title/summary/description in the loader (so `<meta>` and render share copy); throws on miss → local `ErrorBoundary`                                                                                                                             |
-| `/skills`          | [app/routes/skills.\_index/index.tsx](app/routes/skills._index/index.tsx)       | validates `skills.json` via Zod once per worker boot (`SKILLS`, `SUGGESTIONS` hoisted); the heatmap + total-years figure derive in the loader. Per-request: timeline cards + extras resolve `_es`. `Cache-Control: public, max-age=3600, s-maxage=86400` + `Vary: Accept-Language, Cookie` |
-| `/skills/:uuid`    | [app/routes/skills.\$uuid/index.tsx](app/routes/skills.$uuid/index.tsx)         | shares the same validated payload, finds `WORK_ITEMS[id == +uuid]`, derives bucketed skill chips via `getSkillGroupsForJob`, throws on miss → renders local `ErrorBoundary`                                                                                                                |
-| `/projects`        | [app/routes/projects.\_index/index.tsx](app/routes/projects._index/index.tsx)   | validates `projects.json` via Zod once per worker boot; resolves `_es` siblings per request                                                                                                                                                                                                |
-| `/projects/:slug`  | [app/routes/projects.\$slug/index.tsx](app/routes/projects.$slug/index.tsx)     | resolves `slug` to a case study, localizes problem/constraints/approach/outcome; throws on miss → local `ErrorBoundary`                                                                                                                                                                    |
-| `/contact`         | [app/routes/contact.\_index/index.tsx](app/routes/contact._index/index.tsx)     | **loader** passes the public Turnstile site key (`null` = off). **action**: Origin → rate limit → Turnstile → honeypot → Zod → Resend. Vars `CONTACT_FROM`/`CONTACT_TO`/`TURNSTILE_SITE_KEY`; secrets `RESEND_API_KEY`/`TURNSTILE_SECRET_KEY`                                              |
-| `*` (splat)        | [app/routes/\$.tsx](app/routes/$.tsx)                                           | Catches any URL that doesn't match. Throws a 404 Response so the root `ErrorBoundary` renders with the resolved locale                                                                                                                                                                     |
+| URL                | File                                                                            | Loader / action                                                                                                                                                                                                                                                                                             |
+| ------------------ | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                | [app/routes/\_index/index.tsx](app/routes/_index/index.tsx)                     | resolves the CV PDF URL via `getCvUrl(locale)`                                                                                                                                                                                                                                                              |
+| `/education`       | [app/routes/education.\_index/index.tsx](app/routes/education._index/index.tsx) | validates `education.json` via Zod once per worker boot (`loadEducation`); resolves `_es` siblings per request via `localized()`. Renders a "Currently studying" badge for entries with `inProgress: true`                                                                                                  |
+| `/education/:slug` | [app/routes/education.\$slug/index.tsx](app/routes/education.$slug/index.tsx)   | resolves `slug` to a degree key, localizes title/summary/description in the loader (so `<meta>` and render share copy); throws on miss → local `ErrorBoundary`                                                                                                                                              |
+| `/skills`          | [app/routes/skills.\_index/index.tsx](app/routes/skills._index/index.tsx)       | validates `skills.json` via Zod once per worker boot (`SKILLS`, `SUGGESTIONS` hoisted); the heatmap + total-years figure derive in the loader. Per-request: timeline cards + extras resolve `_es`. `Cache-Control: public, max-age=3600, s-maxage=86400` + `Vary: Accept-Language, Cookie`                  |
+| `/skills/:uuid`    | [app/routes/skills.\$uuid/index.tsx](app/routes/skills.$uuid/index.tsx)         | shares the same validated payload, finds `WORK_ITEMS[id == +uuid]`, derives bucketed skill chips via `getSkillGroupsForJob`, throws on miss → renders local `ErrorBoundary`                                                                                                                                 |
+| `/projects`        | [app/routes/projects.\_index/index.tsx](app/routes/projects._index/index.tsx)   | validates `projects.json` via Zod once per worker boot; resolves `_es` siblings per request                                                                                                                                                                                                                 |
+| `/projects/:slug`  | [app/routes/projects.\$slug/index.tsx](app/routes/projects.$slug/index.tsx)     | resolves `slug` to a case study, localizes problem/constraints/approach/outcome; throws on miss → local `ErrorBoundary`                                                                                                                                                                                     |
+| `/degree`          | [app/routes/degree.\_index/index.tsx](app/routes/degree._index/index.tsx)       | **read-only**: `readDegreeSnapshot(RATELIMIT_KV)` → Zod `parseDegreeProgress` → render; `null` → "syncing" empty state (200). Written by the separate sync Worker; nothing a visitor sends triggers a UBP login. `stale` computed server-side (>3 days). Dev/E2E read the synthetic fixture via the stub KV |
+| `/contact`         | [app/routes/contact.\_index/index.tsx](app/routes/contact._index/index.tsx)     | **loader** passes the public Turnstile site key (`null` = off). **action**: Origin → rate limit → Turnstile → honeypot → Zod → Resend. Vars `CONTACT_FROM`/`CONTACT_TO`/`TURNSTILE_SITE_KEY`; secrets `RESEND_API_KEY`/`TURNSTILE_SECRET_KEY`                                                               |
+| `*` (splat)        | [app/routes/\$.tsx](app/routes/$.tsx)                                           | Catches any URL that doesn't match. Throws a 404 Response so the root `ErrorBoundary` renders with the resolved locale                                                                                                                                                                                      |
 
 Loaders import the JSON directly from `public/data/` so Vite bakes it into the server bundle. The files are not served publicly from `/data/*` — `workers/app.ts` only delegates a small allowlist of static-asset paths to `env.ASSETS.fetch()` (`/assets/`, `/fonts/`, `/.well-known/`, `/favicon.ico`, `/robots.txt`, `/sitemap.xml`); anything else falls through to the RR handler, which has no route for `/data/*` and returns a 404. This is intentional: the data is the CV content; we don't want scrapers lifting the entire payload (including draft Spanish translations) by hitting a public URL.
 
@@ -216,7 +230,7 @@ The component itself just owns its `style.css`. **No `links()` export, no `?url`
 }
 ```
 
-Components currently inlined this way: `Card`, `DownloadBtn`, `Input`, `NavBar`, `TechTree`, `TenureHeatmap`, `ThemeToggle`, `Timeline`. NavBar + ThemeToggle are inlined into [app/styles/style.css](app/styles/style.css) since they ride on every page; the rest are inlined into the routes that consume them. The `/skills` route stylesheet also `@import`s the vendor `react-vertical-timeline-component/style.min.css` for the same reason.
+Components currently inlined this way: `AcademicActivities`, `Card`, `DegreeStatusBadge`, `DegreeSummary`, `DegreeTree`, `DownloadBtn`, `Input`, `NavBar`, `TechTree`, `TenureHeatmap`, `ThemeToggle`, `Timeline`. NavBar + ThemeToggle are inlined into [app/styles/style.css](app/styles/style.css) since they ride on every page; the rest are inlined into the routes that consume them. The `/skills` route stylesheet also `@import`s the vendor `react-vertical-timeline-component/style.min.css` for the same reason.
 
 > **Lazy-loaded components inline their CSS too.** `TechTree`, `TenureHeatmap`, and `Timeline` are JS-lazy-loaded on `/skills` via `lazy()` + `Suspense`, but their CSS rides eagerly with the route stylesheet — it's tiny (~19 KB raw / ~3.5 KB gzipped including the vendor sheet) and Lighthouse's Lantern simulator was charging ~360 ms of element-render-delay across the four separate render-blocking sheets. One inlined route stylesheet beats four small ones. The JS chunk-split is preserved — only the CSS coalesces.
 
@@ -325,6 +339,8 @@ The English CV PDF is at [public/assets/files/gonzalo_alvarez_campos_cv.pdf](pub
 - [public/\_headers](public/_headers) — `Cache-Control` headers for the static-asset paths delegated to `env.ASSETS` (`/favicon.ico`, `/assets/*`, `/fonts/*`, `/robots.txt`, `/sitemap.xml`).
 - [app/utils/load-context.ts](app/utils/load-context.ts) — declares `AppLoadContext` (a `RouterContextProvider` widened with `cloudflare` and `cspNonce` properties), exports `createAppLoadContext(cloudflare, cspNonce)` for the Worker to build it, and `getCloudflare(context)` / `getCspNonce(context)` for loaders/actions/entry.server.tsx to read it back. Ships a dev-mode stub so `/contact` runs end-to-end under `npm run dev` (Vite SSR skips `workers/app.ts`).
 - [load-context.ts](load-context.ts) at the repo root — only augments the wrangler-generated `Env` with secret-only bindings (e.g. `RESEND_API_KEY`). The wrangler-CLI convention expects the file to live at the root; that's the only reason it isn't merged into `app/utils/load-context.ts`.
+
+**UBP degree sync (second Worker).** `/degree` shows live progress of the B.S. in AI from the Universidad Blas Pascal student portal. The sync runs in its **own Worker** ([workers/ubp-sync.ts](workers/ubp-sync.ts), [wrangler.ubp-sync.jsonc](wrangler.ubp-sync.jsonc), deployed by a second step in `deploy.yml`) so the institutional password never sits in the site Worker's isolate next to the auto-merged npm tree. Every 12 h it does an ADFS forms login → `PUT /api/auth/complete` (session cookie `miUBP` + HMAC-signed requests) → fetches plan/curriculum/exams/activities → whitelists fields ([app/utils/ubp/transform.ts](app/utils/ubp/transform.ts)) → sanity-checks → writes KV key `ubp:degree-progress:v1` → signs out. Secrets: `npx wrangler secret put UBP_USER -c wrangler.ubp-sync.jsonc` (full UPN) and `UBP_PASSWORD` (same flag); without them the cron logs "disabled". A failed login after the password was sent writes `ubp:auth-blocked` (24 h TTL) and pauses the cron to avoid AD lockout — fix the secret, then delete that key. `app/utils/ubp/*` must stay free of npm imports (ESLint rule 10b). **Real grades never go into git** — tests, stories, E2E and visual baselines use [app/data/degree-progress-fixture.ts](app/data/degree-progress-fixture.ts). Full background: [docs/degree-section-investigation.md](docs/degree-section-investigation.md) (§13–§14).
 
 **Turnstile (bot protection on `/contact`).** Active whenever the `TURNSTILE_SITE_KEY` var in `wrangler.jsonc` is non-empty — it is set for production (set it to `""` to turn Turnstile off). The Vite dev server (`npm run dev`) and the Playwright E2E suite use a stub env with no key, so they run without a captcha. The real Worker (`wrangler dev`, also what the CI Lighthouse gate serves) does have it on, and without the secret locally its contact form fails closed — use Cloudflare's dummy keys (see [docs/security.md](docs/security.md)) to exercise it. The secret is the Worker secret `TURNSTILE_SECRET_KEY`: `npx wrangler secret put TURNSTILE_SECRET_KEY` (the argument is the secret's **name**; the value is pasted at the prompt — pasting the value as the argument creates a secret _named_ after it). It must exist before a deploy that has the site key set, or the form fails closed. When on, the Worker also adds `https://challenges.cloudflare.com` to `script-src`/`frame-src` for HTML responses (see [app/utils/csp.ts](app/utils/csp.ts)). The widget is [app/components/TurnstileWidget/](app/components/TurnstileWidget/); verification lives in [app/utils/turnstile.ts](app/utils/turnstile.ts). Don't test the enforcement with happy-dom's `Request` — it silently strips the forbidden `Origin` header; `action.test.ts` uses the Node environment for that reason.
 

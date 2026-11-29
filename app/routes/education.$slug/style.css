@@ -45,6 +45,19 @@
     font-weight: var(--weight-700);
   }
 
+  /* Cross-link to the live /degree section (bachelor's only). */
+  &__live-link {
+    align-self: center;
+    color: var(--accent);
+    font-size: var(--font-14);
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
+  }
+
   &__date-arrow {
     color: var(--accent);
   }
