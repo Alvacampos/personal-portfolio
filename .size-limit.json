@@ -6,9 +6,9 @@
     "gzip": true
   },
   {
-    "name": "components (react-router)",
+    "name": "components (react-router; includes error boundaries since RR 8.5)",
     "path": "build/client/assets/components-*.js",
-    "limit": "30 KB",
+    "limit": "42 KB",
     "gzip": true
   },
   {
@@ -21,12 +21,6 @@
     "name": "root",
     "path": "build/client/assets/root-*.js",
     "limit": "10 KB",
-    "gzip": true
-  },
-  {
-    "name": "errorBoundaries",
-    "path": "build/client/assets/errorBoundaries-*.js",
-    "limit": "12 KB",
     "gzip": true
   },
   {
@@ -43,7 +37,6 @@
       "!build/client/assets/components-*.js",
       "!build/client/assets/utils-*.js",
       "!build/client/assets/root-*.js",
-      "!build/client/assets/errorBoundaries-*.js",
       "!build/client/assets/Timeline-*.js",
       "!build/client/assets/TenureHeatmap-*.js",
       "!build/client/assets/TechTree-*.js"
