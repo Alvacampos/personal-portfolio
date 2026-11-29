@@ -2,8 +2,12 @@
 @import '../LocaleToggle/style.css';
 
 .navbar-component {
-  display: flex;
-  flex-direction: column;
+  /* Phones: one 40px utility strip (theme · locale | GitHub · LinkedIn)
+   * above a 3×2 grid of section buttons — same footprint as the old
+   * three-row stack, but the six sections no longer share one cramped
+   * row. Desktop switches back to a flex column (sidebar). */
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   /* --bg-nav (not --bg-surface) so the rail sits on a tone distinct
    * from any cards in the main content. */
   background: var(--bg-nav);
@@ -50,6 +54,10 @@
   }
 
   &__special-anchor-container {
+    box-shadow:
+      inset 0 -1px 0 var(--border-emphasis),
+      inset 1px 0 0 var(--border-default);
+
     & a {
       display: flex;
       justify-content: center;
@@ -76,24 +84,25 @@
     display: block;
   }
 
+  &__main-section {
+    grid-column: 1 / -1;
+  }
+
   &__main-buttons {
     display: flex;
     flex-direction: row;
     width: 100%;
 
     & ul {
-      display: flex;
-      flex-direction: row;
-      align-items: stretch;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
       width: 100%;
       margin: 0;
       padding: 0;
       list-style-type: none;
-      justify-content: space-around;
 
       & li {
         display: flex;
-        flex: 1;
       }
     }
   }
@@ -103,9 +112,9 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: var(--space-4);
+    gap: 2px;
     width: 100%;
-    padding: var(--space-8) 0;
+    padding: var(--space-8) 0 6px;
     text-decoration: none;
     color: inherit;
     font-size: var(--font-12);
@@ -141,6 +150,9 @@
 
 @media screen and (min-width: $bp-md) {
   .navbar-component {
+    display: flex;
+    flex-direction: column;
+
     /* Sidebar mode: clear the mobile top hairline, add a real right
      * border for the content gutter. */
     box-shadow: none;
@@ -178,6 +190,11 @@
       border: 2px solid var(--accent-soft);
     }
 
+    /* Stacked rows again on desktop: drop the mobile side-by-side divider. */
+    &__special-anchor-container {
+      box-shadow: inset 0 -1px 0 var(--border-emphasis);
+    }
+
     &__utility-row,
     &__special-anchor-container {
       /* Column-equalization (every `& > *` gets `flex: 1 1 0`) does
@@ -197,6 +214,7 @@
       width: 100%;
 
       & ul {
+        display: flex;
         flex-direction: column;
         align-items: stretch;
         height: 100%;
