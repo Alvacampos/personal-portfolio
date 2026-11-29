@@ -12,7 +12,7 @@
    * overflow: `vh` is the *largest* viewport (URL bar hidden), so on
    * first paint — when the URL bar is still visible — the element
    * would be taller than the visible area and the page scrolls. */
-  min-height: calc(100dvh - var(--nav-h));
+  min-height: calc(100dvh - var(--nav-h) - var(--main-pad-y));
   text-align: center;
   gap: var(--space-32);
   padding: 0 var(--space-20);
