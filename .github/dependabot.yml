@@ -10,6 +10,15 @@ updates:
     # Group related ecosystems into single PRs so Dependabot opens
     # roughly one PR per ecosystem per week instead of 5+ per day.
     groups:
+      # react + react-dom must ship the exact same version (React throws
+      # "Incompatible React versions" otherwise). #350 bumped react-dom alone
+      # and its lockfile floated react to 19.3.0, breaking every test run.
+      # Grouping keeps their patch bumps in one PR; package.json pins both
+      # with `~` so a fresh resolution can't drift into the blocked 19.3 minor.
+      react:
+        patterns:
+          - "react"
+          - "react-dom"
       react-router:
         patterns:
           - "react-router"
