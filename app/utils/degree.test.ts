@@ -6,6 +6,7 @@ import type { DegreeProgressData } from '~/data/degree-progress-schema';
 import {
   activitiesDigest,
   addTerms,
+  changedSince,
   currentActivities,
   currentYear,
   evaluationLabel,
@@ -17,6 +18,7 @@ import {
   semesterTerm,
   sortActivities,
   subjectAnchor,
+  subjectSignatures,
   termRange,
 } from './degree';
 
@@ -124,5 +126,17 @@ describe('degree view-model', () => {
       'VC',
     ]);
     expect(activitiesDigest(rows)).toEqual({ awaiting: 1, graded: 5, average: 7.8 });
+  });
+
+  it('detects subjects changed since the last visit (nothing on a first visit)', () => {
+    const before = subjectSignatures(F);
+    expect(changedSince(null, before).size).toBe(0);
+    const after = structuredClone(F);
+    after.years[0].semesters[1].subjects[2].evaluations[0].result = {
+      status: 'approved',
+      score: 8,
+      label: 'Aprobado (8.00)',
+    };
+    expect([...changedSince(before, subjectSignatures(after))]).toEqual(['PLN']);
   });
 });

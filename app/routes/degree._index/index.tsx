@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
 import type { LoaderFunctionArgs, MetaFunction } from 'react-router';
 import { data, Link, useLoaderData } from 'react-router';
@@ -12,6 +11,7 @@ import { getCloudflare } from '~/utils/load-context';
 import { mergeRouteMeta } from '~/utils/meta';
 import { passLoaderHeaders } from '~/utils/route-headers';
 import { readDegreeSnapshot } from '~/utils/ubp/store';
+import { useChangesSinceLastVisit, useLiveDegree } from '~/utils/use-live-degree';
 import { getClassMaker } from '~/utils/utils';
 
 import styles from './style.css?url';
@@ -38,41 +38,8 @@ export const meta: MetaFunction<typeof loader> = (args) =>
 const BLOCK = 'degree-route';
 const getClasses = getClassMaker(BLOCK);
 
-/** Hard ceiling for one live read (a re-login is ~5 s); past it, the cached copy stays. */
-const LIVE_TIMEOUT_MS = 12_000;
-
-type LiveView = {
-  sync: DegreeSyncState;
-  progress: DegreeProgressData | null;
-  fetchedAt: string | null;
-};
-
-/** Ask the UBP Worker (service binding → Durable Object → UBP) for live data. Never throws. */
-async function fetchLive(ubp: Fetcher | undefined): Promise<LiveView> {
-  if (!ubp) return { sync: 'disabled', progress: null, fetchedAt: null };
-  try {
-    const res = await ubp.fetch('https://ubp-sync.internal/live', {
-      signal: AbortSignal.timeout(LIVE_TIMEOUT_MS),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const body = (await res.json()) as { status?: string; progress?: unknown; fetchedAt?: string };
-    const status = ['live', 'error', 'blocked', 'disabled'].includes(body.status ?? '')
-      ? (body.status as DegreeSyncState)
-      : 'error';
-    return {
-      sync: status,
-      progress: parseDegreeProgress(body.progress ?? null),
-      fetchedAt: body.fetchedAt ?? null,
-    };
-  } catch (err) {
-    console.error(`degree: live read failed — ${(err as Error).message}`);
-    return { sync: 'error', progress: null, fetchedAt: null };
-  }
-}
-
-// Live on every render (§17): paint immediately from the last copy in KV, stream the fresh
-// UBP data in (resolved client-side by useLiveResult). The UBP Worker's Durable Object holds the session and coalesces bursts, so a
-// visitor can't make this log into UBP more than once per expired session.
+// Paints from the last copy in KV only; the browser then reads live data from `/degree/live`
+// (§18 F2). The document completes immediately and bots never trigger a UBP read.
 export async function loader({ context }: LoaderFunctionArgs) {
   const { env } = getCloudflare(context);
   let cached: DegreeProgressData | null = null;
@@ -82,8 +49,7 @@ export async function loader({ context }: LoaderFunctionArgs) {
     console.error(`degree: KV read failed — ${(err as Error).message}`);
   }
   return data(
-    { cached, live: fetchLive(env.UBP_SYNC) },
-    // Fresh per request — never cache a live view at the edge or in the browser.
+    { cached },
     { headers: { 'Cache-Control': 'private, no-store', Vary: 'Accept-Language, Cookie' } }
   );
 }
@@ -94,10 +60,16 @@ function DegreeBody({
   progress,
   sync,
   fetchedAt = null,
+  receivedAt = 0,
+  refreshing = false,
+  changed = new Set<string>(),
 }: {
   progress: DegreeProgressData | null;
   sync: DegreeSyncState;
   fetchedAt?: string | null;
+  receivedAt?: number;
+  refreshing?: boolean;
+  changed?: Set<string>;
 }) {
   if (!progress) {
     const syncing = sync === 'syncing';
@@ -119,39 +91,28 @@ function DegreeBody({
   }
   return (
     <>
-      <DegreeSummary progress={progress} sync={sync} fetchedAt={fetchedAt} />
-      <AcademicActivities progress={progress} />
-      <DegreeTree progress={progress} />
+      <DegreeSummary
+        progress={progress}
+        sync={sync}
+        fetchedAt={fetchedAt}
+        receivedAt={receivedAt}
+        refreshing={refreshing}
+        changes={changed.size}
+      />
+      <AcademicActivities progress={progress} changed={changed} />
+      <DegreeTree progress={progress} changed={changed} />
     </>
   );
 }
 
-/**
- * Resolves the streamed live read into state. Deliberately NOT <Suspense>/<Await>: swapping the
- * fallback for the resolved tree remounts it, which reset whatever the visitor had expanded or
- * collapsed the moment "Live" arrived. One render tree, updated in place, keeps that state.
- */
-function useLiveResult(live: Promise<LiveView>): LiveView | null {
-  const [result, setResult] = useState<LiveView | null>(null);
-  useEffect(() => {
-    let active = true;
-    live.then(
-      (r) => active && setResult(r),
-      () => active && setResult({ sync: 'error', progress: null, fetchedAt: null })
-    );
-    return () => {
-      active = false;
-    };
-  }, [live]);
-  return result;
-}
-
 export default function Degree() {
-  const { cached, live } = useLoaderData<typeof loader>();
-  const result = useLiveResult(live);
+  const { cached } = useLoaderData<typeof loader>();
+  // One render tree updated in place (no Suspense swap), so expand/collapse state survives.
+  const { view: result, refreshing } = useLiveDegree();
   // Fresh data wins; if UBP couldn't be read, keep showing the last copy we have.
   const progress = result?.progress ?? cached;
   const fetchedAt = result?.progress ? result.fetchedAt : (cached?.syncedAt ?? null);
+  const changed = useChangesSinceLastVisit(progress);
 
   return (
     <div className={getClasses()}>
@@ -175,7 +136,14 @@ export default function Degree() {
         </Link>
       </header>
 
-      <DegreeBody progress={progress} sync={result?.sync ?? 'syncing'} fetchedAt={fetchedAt} />
+      <DegreeBody
+        progress={progress}
+        sync={result?.sync ?? 'syncing'}
+        fetchedAt={fetchedAt}
+        receivedAt={result?.progress ? result.receivedAt : undefined}
+        refreshing={refreshing && result !== null}
+        changed={changed}
+      />
     </div>
   );
 }

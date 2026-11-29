@@ -80,9 +80,16 @@ export type UbpSession = {
   createdAt: number;
 };
 
-/** The portal answers a dead/unknown session with 401/403 ("No se encontró una sesión activa"). */
+/**
+ * The portal answers a dead/unknown session with 401/403 ("No se encontró una sesión activa"),
+ * and a missing/rotated `miUBP` cookie with 400 "No se pudo determinar el origen de la
+ * ejecución de la aplicación" (run 6). Both mean: log in again (§18 F3).
+ */
 export const isSessionExpired = (err: unknown) =>
-  err instanceof UbpError && (err.status === 401 || err.status === 403);
+  err instanceof UbpError &&
+  (err.status === 401 ||
+    err.status === 403 ||
+    (err.status === 400 && /origen de la ejecuci/i.test(err.message)));
 
 export function createUbpClient(resume?: UbpSession) {
   let sessionKey: string | null = resume?.sessionKey ?? null;

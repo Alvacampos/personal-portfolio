@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
+import { FormattedDate, FormattedMessage, FormattedRelativeTime, useIntl } from 'react-intl';
 
 import DegreeStatusBadge, { statusModifier } from '~/components/DegreeStatusBadge';
 import type { DegreeProgressData, DegreeSubject } from '~/data/degree-progress-schema';
@@ -25,6 +25,12 @@ type DegreeSummaryProps = {
   sync?: DegreeSyncState;
   /** ISO time the shown data was read from UBP (defaults to the snapshot's syncedAt). */
   fetchedAt?: string | null;
+  /** Client time the live view arrived (for the relative "checked … ago"). */
+  receivedAt?: number;
+  /** A background re-read is in flight (data stays on screen). */
+  refreshing?: boolean;
+  /** Subjects changed since this browser's last visit. */
+  changes?: number;
 };
 
 const SYNC_MESSAGE: Record<DegreeSyncState, string> = {
@@ -33,6 +39,7 @@ const SYNC_MESSAGE: Record<DegreeSyncState, string> = {
   error: 'DEGREE_SYNC_ERROR',
   blocked: 'DEGREE_SYNC_BLOCKED',
   disabled: 'DEGREE_SYNC_DISABLED',
+  unrecognized: 'DEGREE_SYNC_UNRECOGNIZED',
 };
 
 function SubjectLinks({ subjects }: { subjects: DegreeSubject[] }) {
@@ -59,9 +66,14 @@ export default function DegreeSummary({
   progress,
   sync = 'live',
   fetchedAt = null,
+  receivedAt = 0,
+  refreshing = false,
+  changes = 0,
 }: DegreeSummaryProps) {
-  const { formatMessage, formatNumber } = useIntl();
+  const { formatMessage, formatNumber, formatDate } = useIntl();
   const { summary } = progress;
+  const absolute = (iso: string) =>
+    formatDate(iso, { dateStyle: 'medium', timeStyle: 'short', timeZone: DEGREE_TIME_ZONE });
   const year = currentYear(progress);
   const { finals, inReview } = nextUp(progress);
   const completion = year === null ? null : plannedCompletion(progress);
@@ -127,22 +139,42 @@ export default function DegreeSummary({
           role="status"
           aria-live="polite"
         >
-          {sync === 'syncing' && <span className={getClasses('pulse')} aria-hidden="true" />}
+          {(sync === 'syncing' || refreshing) && (
+            <span className={getClasses('pulse')} aria-hidden="true" />
+          )}
           <FormattedMessage
             id={SYNC_MESSAGE[sync]}
             values={{
-              date: (
-                <FormattedDate
-                  value={fetchedAt ?? progress.syncedAt}
-                  dateStyle="medium"
-                  timeStyle="short"
-                  timeZone={DEGREE_TIME_ZONE}
-                />
-              ),
+              date:
+                sync === 'live' && fetchedAt && receivedAt ? (
+                  // Client-only (the live read happens after hydration), so a relative time
+                  // can't drift between SSR and hydration. Absolute time on hover.
+                  <span title={absolute(fetchedAt)}>
+                    <FormattedRelativeTime
+                      value={Math.min(0, Math.round((Date.parse(fetchedAt) - receivedAt) / 1000))}
+                      numeric="auto"
+                      updateIntervalInSeconds={10}
+                    />
+                  </span>
+                ) : (
+                  <FormattedDate
+                    value={fetchedAt ?? progress.syncedAt}
+                    dateStyle="medium"
+                    timeStyle="short"
+                    timeZone={DEGREE_TIME_ZONE}
+                  />
+                ),
             }}
           />
         </span>
       </p>
+
+      {changes > 0 && (
+        <p className={getClasses('changes')}>
+          <span className={getClasses('new-dot')} aria-hidden="true" />
+          <FormattedMessage id="DEGREE_CHANGES_SINCE_VISIT" values={{ count: changes }} />
+        </p>
+      )}
 
       {/* One square per subject, grouped by semester — the GitHub-graph signature. The strip
           is a single image for assistive tech; the legend + sentence carry the same data. */}

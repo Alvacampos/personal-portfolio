@@ -175,6 +175,32 @@
     border-radius: var(--border-4);
   }
 
+  &__synced--unrecognized {
+    color: var(--degree-review);
+  }
+
+  /* "N updates since your last visit" (per-browser, §18). */
+  &__changes {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-8);
+    align-self: flex-start;
+    margin: 0;
+    padding: 2px var(--space-12);
+    border-radius: 999px;
+    background: var(--accent-muted);
+    color: var(--accent-on-muted);
+    font-size: var(--font-12);
+    font-weight: var(--weight-700);
+  }
+
+  &__new-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
   &__completion {
     color: var(--fg-base);
   }

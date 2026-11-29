@@ -46,14 +46,30 @@ describe('DegreeSummary', () => {
   });
 
   it('states where the data came from', () => {
+    const fetchedAt = '2026-11-29T15:30:00.000Z';
     const { rerender } = renderWithProviders(
-      <DegreeSummary progress={F} sync="live" fetchedAt="2026-11-29T15:30:00.000Z" />
+      <DegreeSummary
+        progress={F}
+        sync="live"
+        fetchedAt={fetchedAt}
+        receivedAt={Date.parse(fetchedAt) + 120_000}
+      />
     );
-    expect(screen.getByRole('status')).toHaveTextContent(/^Live from UBP · checked Nov 29, 2026/);
+    expect(screen.getByRole('status')).toHaveTextContent('Live from UBP · checked 2 minutes ago');
+    expect(screen.getByTitle(/Nov 29, 2026/)).toBeInTheDocument();
     rerender(<DegreeSummary progress={F} sync="syncing" />);
     expect(screen.getByRole('status')).toHaveTextContent(/^Syncing with UBP… · showing data from/);
     rerender(<DegreeSummary progress={F} sync="error" />);
     expect(screen.getByRole('status')).toHaveTextContent(/^Couldn't reach UBP/);
+    rerender(<DegreeSummary progress={F} sync="unrecognized" />);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /^UBP returned data we don't understand yet/
+    );
+  });
+
+  it('counts updates since the last visit', () => {
+    renderWithProviders(<DegreeSummary progress={F} changes={2} />);
+    expect(screen.getByText('2 updates since your last visit')).toBeInTheDocument();
   });
 
   it('switches to the completed sentence once everything is passed', () => {

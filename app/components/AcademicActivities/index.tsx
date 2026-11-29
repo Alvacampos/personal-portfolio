@@ -1,6 +1,6 @@
 import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
 
-import DegreeStatusBadge from '~/components/DegreeStatusBadge';
+import DegreeStatusBadge, { NewBadge } from '~/components/DegreeStatusBadge';
 import { DEGREE_TIME_ZONE } from '~/components/DegreeSummary';
 import type { DegreeProgressData } from '~/data/degree-progress-schema';
 import {
@@ -20,6 +20,8 @@ const getClasses = getClassMaker(BLOCK);
 
 type AcademicActivitiesProps = {
   progress: DegreeProgressData;
+  /** Subject codes changed since the visitor's last visit. */
+  changed?: Set<string>;
 };
 
 /** "Ev. Parcial N° 1" → "Partial 1" / "Parcial 1"; the raw UBP name stays as a tooltip. */
@@ -36,7 +38,10 @@ export function EvaluationName({ name }: { name: string }) {
 
 // "Actividades académicas": the current term's evaluations and what each one unlocks, most
 // actionable first (§16 A1–A5). The same evaluations also appear as chips in DegreeTree.
-export default function AcademicActivities({ progress }: AcademicActivitiesProps) {
+export default function AcademicActivities({
+  progress,
+  changed = new Set<string>(),
+}: AcademicActivitiesProps) {
   const { formatMessage, formatNumber } = useIntl();
   const { period, rows: unsorted } = currentActivities(progress);
   const rows = sortActivities(unsorted);
@@ -98,6 +103,7 @@ export default function AcademicActivities({ progress }: AcademicActivitiesProps
                       {subject.name}
                     </span>
                     <span className={getClasses('code')}>{subject.code}</span>
+                    {changed.has(subject.code) && <NewBadge />}
                   </a>
                   <span className={getClasses('evaluation')}>
                     <EvaluationName name={evaluation.name} />

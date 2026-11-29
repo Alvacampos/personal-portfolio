@@ -63,4 +63,11 @@ describe('AcademicActivities', () => {
     renderWithProviders(<AcademicActivities progress={none} />);
     expect(screen.getByText(/No evaluations recorded/)).toBeInTheDocument();
   });
+
+  it('marks rows whose subject changed since the last visit', () => {
+    renderWithProviders(<AcademicActivities progress={F} changed={new Set(['AA'])} />);
+    const rows = screen.getAllByRole('listitem');
+    expect(within(rows[1]).getByText('New')).toBeInTheDocument();
+    expect(within(rows[0]).queryByText('New')).toBeNull();
+  });
 });

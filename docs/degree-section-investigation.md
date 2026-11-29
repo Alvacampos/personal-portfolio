@@ -1086,3 +1086,72 @@ C5 prerequisites, D3 grading scale; D2 / D4 / D5 later.
 
 Found by the a11y spec: `opacity` dimming failed WCAG AA in light mode (2.4–2.7:1). Use muted
 colours instead.
+
+## 18. Adversarial review — PR #381 live on render (2026-11-29)
+
+### 18.1 Must fix before merge
+
+- **F1 — No backoff after failures (high: lockout risk).** The 10 s floor only applies after a
+  _successful_ read (`live.ts` `get()`). While UBP is down, every page view (coalesced only when
+  concurrent) hits UBP again. With an expired session, every view re-runs the **full login**. A
+  network error or timeout _after_ the password POST (`adfs.ts` `go(…loginForm…)`) throws a plain
+  error, not `AdfsError('credentials')`, so the 24 h pause never triggers: repeated password
+  submissions risk an AD lockout. **Fix:** failure backoff stored in the DO (30 s → 1 m → 5 m →
+  15 m, reset on success), and treat _any_ failure after the password is sent as
+  credentials-class.
+- **F2 — The HTML response stays open for the whole UBP read; bots trigger UBP reads (high: perf
+  - load).** Measured on dev with a browser UA: TTFB ≈ 40–50 ms, but the response completes only
+    when the live promise resolves (prod: 2.2 s resumed, 6.5 s with login). For crawlers and link
+    previews (`isbot` → `allReady`), TTFB _is_ the full UBP read, and every crawler hit costs a UBP
+    read. **Fix:** the loader returns only the cached copy; the browser fetches live data after
+    hydration from a small resource route (`/degree/live`, rate-limited like `.data`). The document
+    completes in ~50 ms and no-JS clients (bots) never reach UBP.
+- **F3 — A lost or rotated session cookie is not treated as expiry (medium).**
+  `isSessionExpired` only matches 401/403. Run 6 showed UBP answers a missing or invalid `miUBP`
+  cookie with **400** "No se pudo determinar el origen de la ejecución". If that happens, the DO
+  keeps the broken session forever: every view errors and it never logs in again. **Fix:**
+  classify that 400 as expiry.
+
+### 18.2 Should fix
+
+- **F4 — Cold / changed reads are slow because exams are fetched sequentially** (`examsFor`, one
+  call per taken subject). Parallelize with a small concurrency (4): cold read ~6.5 s → ~3 s.
+- **F5 — Misleading message:** an implausible snapshot (`unknown` status) shows "Couldn't reach
+  UBP". Add a distinct "UBP returned data we don't understand yet" state so it's diagnosable.
+- **F6 — CI flakes outside this PR** (admin calendar prev/next, skills autocomplete) make the
+  pipeline red intermittently. Investigate separately (likely clicking before hydration on the
+  CI dev server).
+
+### 18.3 Improvement ideas
+
+- **Refresh while the page is open** (follows from F2): re-fetch `/degree/live` when the tab
+  regains focus, and every 60 s while visible. Truly live without reloading; the DO floor still
+  caps UBP load.
+- **"New since your last visit"**: the browser remembers the last snapshot it showed (per
+  viewer, `localStorage`, nothing server-side) and highlights subjects or evaluations that changed.
+  Private, and needs no public changes feed.
+- **Relative time** ("checked just now / 2 min ago"): safe once rendering is client-side (F2).
+- Still pending from §16: exam dates (B1), prerequisites (C5), grading scale (D3), changes feed
+  (D1), email (D2), dynamic OG card (D5).
+
+### 18.4 Status (2026-11-29) — all of F1–F5 + the three improvements shipped in PR #381
+
+- **F1:** failure backoff in the DO (30 s → 1 m → 5 m → 15 m, reset on success). Transport errors
+  after the password POST are `AdfsError('uncertain')` → 1 h pause; ADFS rejection stays 24 h.
+- **F2:** `/degree` serves only the KV copy. The browser reads `/degree/live` (resource route,
+  rate-limited 240/h per hashed IP, `private, no-store`, `noindex`) after hydration. Measured:
+  document **62 ms total** (was the full UBP read, 2–6.5 s in prod); crawlers never reach UBP.
+- **F3:** a 400 "origen de la ejecución" counts as session expiry → re-login.
+- **F4:** exams fetched with a pool of 4. Cold read 6.45 s → 5.9 s; the login dominates.
+- **F5:** new `unrecognized` state: "UBP returned data we don't understand yet".
+- **Refresh while open:** `/degree/live` is re-read when the tab becomes visible and every 60 s
+  while visible.
+- **Relative time:** "Live from UBP · checked 2 minutes ago" (absolute on hover), client-only.
+- **New since your last visit:** per-browser signatures in `localStorage`, with the comparison
+  baseline pinned per tab session (`sessionStorage`). Highlights survive reloads within a visit
+  and reset on the next. Found while testing: without the pin, the `pagehide` save during a
+  reload wiped the highlights.
+- **CI flakes:** the run summary shows the admin, skills and degree "expand all" failures as
+  **flaky** (fail, then pass on retry: clicking before hydration on the CI dev server). The only
+  hard failure was the stale `/degree` screenshot. The degree tests now wait for "Live from
+  UBP" (proof of hydration) before clicking. Admin/skills hardening is a separate task.

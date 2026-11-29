@@ -18,11 +18,13 @@ export class AdfsError extends Error {
    * `credentials` — the password was submitted and did NOT yield a token (wrong password,
    * expired-password / change-password page, MFA, consent error…). Every such outcome may
    * count toward AD lockout, so callers must stop retrying automatically.
+   * `uncertain` — a network error / timeout AFTER the password was sent: ADFS may or may not
+   * have counted it as a failed attempt, so callers pause too (shorter than `credentials`).
    * `flow` — failed before the password was sent (no form, network). Safe to retry later.
    */
-  readonly kind: 'credentials' | 'flow';
+  readonly kind: 'credentials' | 'uncertain' | 'flow';
 
-  constructor(kind: 'credentials' | 'flow', message: string) {
+  constructor(kind: 'credentials' | 'uncertain' | 'flow', message: string) {
     super(`adfs: ${message}`);
     this.kind = kind;
   }
@@ -70,42 +72,53 @@ export async function adfsLogin(
   const html = await page.text();
   const action = /<form[^>]*id="loginForm"[^>]*action="([^"]+)"/i.exec(html)?.[1];
   if (!action) throw new AdfsError('flow', `no login form (HTTP ${page.status})`);
+  const formAction = action; // narrowed copy for the nested submit function
 
-  // From here on the password has been submitted: any non-token outcome is `credentials`.
-  let res = await go(new URL(decodeHtml(action), ADFS_ORIGIN), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      UserName: user,
-      Password: password,
-      AuthMethod: 'FormsAuthentication',
-    }).toString(),
-  });
-
-  for (let hop = 0; hop < MAX_HOPS; hop += 1) {
-    const location = res.headers.get('location');
-    if (res.status >= 300 && res.status < 400 && location) {
-      const next = new URL(location, ADFS_ORIGIN);
-      if (next.href.startsWith(REDIRECT_URI)) {
-        const params = new URLSearchParams(next.hash.slice(1) || next.search.slice(1));
-        const token = params.get('id_token');
-        if (token) return token;
-        throw new AdfsError(
-          'credentials',
-          `redirect without id_token (${params.get('error') ?? '?'})`
-        );
-      }
-      res = await go(next);
-      continue;
-    }
-    const body = await res.text();
-    const error = /id="errorText"[^>]*>([^<]+)</i.exec(body)?.[1]?.trim();
-    if (error) throw new AdfsError('credentials', decodeHtml(error));
-    if (/name="(VerificationCode|otp|Mfa)/i.test(body)) {
-      throw new AdfsError('credentials', 'MFA challenge — unattended login impossible');
-    }
-    // e.g. the expired-password / change-password page (portal flow `isExpiredPwd`).
-    throw new AdfsError('credentials', `no token after login (HTTP ${res.status})`);
+  // From here on the password has been submitted: any non-token outcome is `credentials`, and
+  // a transport failure is `uncertain` (§18 F1) — never a silently retryable plain Error.
+  try {
+    return await submitAndFollow();
+  } catch (err) {
+    if (err instanceof AdfsError) throw err;
+    throw new AdfsError('uncertain', `network error after login: ${(err as Error).message}`);
   }
-  throw new AdfsError('credentials', 'too many redirects after login');
+
+  async function submitAndFollow(): Promise<string> {
+    let res = await go(new URL(decodeHtml(formAction), ADFS_ORIGIN), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        UserName: user,
+        Password: password,
+        AuthMethod: 'FormsAuthentication',
+      }).toString(),
+    });
+
+    for (let hop = 0; hop < MAX_HOPS; hop += 1) {
+      const location = res.headers.get('location');
+      if (res.status >= 300 && res.status < 400 && location) {
+        const next = new URL(location, ADFS_ORIGIN);
+        if (next.href.startsWith(REDIRECT_URI)) {
+          const params = new URLSearchParams(next.hash.slice(1) || next.search.slice(1));
+          const token = params.get('id_token');
+          if (token) return token;
+          throw new AdfsError(
+            'credentials',
+            `redirect without id_token (${params.get('error') ?? '?'})`
+          );
+        }
+        res = await go(next);
+        continue;
+      }
+      const body = await res.text();
+      const error = /id="errorText"[^>]*>([^<]+)</i.exec(body)?.[1]?.trim();
+      if (error) throw new AdfsError('credentials', decodeHtml(error));
+      if (/name="(VerificationCode|otp|Mfa)/i.test(body)) {
+        throw new AdfsError('credentials', 'MFA challenge — unattended login impossible');
+      }
+      // e.g. the expired-password / change-password page (portal flow `isExpiredPwd`).
+      throw new AdfsError('credentials', `no token after login (HTTP ${res.status})`);
+    }
+    throw new AdfsError('credentials', 'too many redirects after login');
+  }
 }

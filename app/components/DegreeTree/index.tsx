@@ -2,7 +2,7 @@ import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { EvaluationName } from '~/components/AcademicActivities';
-import DegreeStatusBadge from '~/components/DegreeStatusBadge';
+import DegreeStatusBadge, { NewBadge } from '~/components/DegreeStatusBadge';
 import type {
   DegreeEvaluation,
   DegreeProgressData,
@@ -25,6 +25,8 @@ const getClasses = getClassMaker(BLOCK);
 
 type DegreeTreeProps = {
   progress: DegreeProgressData;
+  /** Subject codes changed since the visitor's last visit. */
+  changed?: Set<string>;
 };
 
 /** "Mar – Jul 2026", or "planned · Mar – Jul 2027" for a semester not started yet (§16 C1). */
@@ -81,14 +83,14 @@ function EvaluationChip({ evaluation }: { evaluation: DegreeEvaluation }) {
   );
 }
 
-function SubjectRow({ subject }: { subject: DegreeSubject }) {
+function SubjectRow({ subject, isNew }: { subject: DegreeSubject; isNew: boolean }) {
   const { formatMessage, formatNumber } = useIntl();
   return (
     <li id={subjectAnchor(subject.code)} className={getClasses('subject')} tabIndex={-1}>
       <div className={getClasses('subject-row')}>
         <span className={getClasses('code')}>{subject.code}</span>
-        <span className={getClasses('name')} lang="es">
-          {subject.name}
+        <span className={getClasses('name')}>
+          <span lang="es">{subject.name}</span> {isNew && <NewBadge />}
         </span>
         <span className={getClasses('status')}>
           <DegreeStatusBadge status={subject.status} officialStatus={subject.officialStatus} />
@@ -119,7 +121,7 @@ function SubjectRow({ subject }: { subject: DegreeSubject }) {
   );
 }
 
-export default function DegreeTree({ progress }: DegreeTreeProps) {
+export default function DegreeTree({ progress, changed = new Set<string>() }: DegreeTreeProps) {
   const { formatNumber } = useIntl();
   const rootRef = useRef<HTMLElement>(null);
   const [allOpen, setAllOpen] = useState(false);
@@ -228,7 +230,7 @@ export default function DegreeTree({ progress }: DegreeTreeProps) {
                           </summary>
                           <ul className={getClasses('subjects')}>
                             {sem.subjects.map((s) => (
-                              <SubjectRow key={s.code} subject={s} />
+                              <SubjectRow key={s.code} subject={s} isNew={changed.has(s.code)} />
                             ))}
                           </ul>
                         </details>

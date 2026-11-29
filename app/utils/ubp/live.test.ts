@@ -3,7 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AdfsError } from './adfs.ts';
 import { type RawSubject, UbpError, type UbpSession } from './client.ts';
-import { AUTH_BLOCK_MS, LiveDegreeSource, MIN_REFRESH_INTERVAL_MS } from './live.ts';
+import {
+  AUTH_BLOCK_MS,
+  FAILURE_BACKOFF_MS,
+  LiveDegreeSource,
+  MIN_REFRESH_INTERVAL_MS,
+  UNCERTAIN_BLOCK_MS,
+} from './live.ts';
 import { DEGREE_KV_KEY } from './store.ts';
 
 // Synthetic plan (no real data): two subjects, one passed, one regular.
@@ -47,18 +53,29 @@ function fakeUbp() {
     calls: [] as string[],
     validKeys: new Set<string>(),
     rejectPassword: false,
+    loginNetworkError: false,
+    /** 'forbidden' → 403; 'cookie' → 400 "origen de la ejecución" (lost miUBP cookie). */
+    expiry: 'forbidden' as 'forbidden' | 'cookie',
     subjects: structuredClone(SUBJECTS),
   };
   const createClient = vi.fn((resume?: UbpSession) => {
     let key = resume?.sessionKey ?? null;
     const guard = (name: string) => {
       state.calls.push(name);
-      if (!key || !state.validKeys.has(key))
-        throw new UbpError(name, 403, 'No se encontró una sesión activa');
+      if (!key || !state.validKeys.has(key)) {
+        throw state.expiry === 'cookie'
+          ? new UbpError(
+              name,
+              400,
+              'No se pudo determinar el origen de la ejecución de la aplicación'
+            )
+          : new UbpError(name, 403, 'No se encontró una sesión activa');
+      }
     };
     return {
       async login() {
         if (state.rejectPassword) throw new AdfsError('credentials', 'bad password');
+        if (state.loginNetworkError) throw new AdfsError('uncertain', 'network error after login');
         state.logins += 1;
         key = `k${state.logins}`;
         state.validKeys.add(key);
@@ -219,5 +236,52 @@ describe('LiveDegreeSource', () => {
     const mirrored = String(kv.put.mock.calls[0][1]);
     expect(mirrored).not.toContain('k1');
     expect(mirrored).not.toContain('enc-');
+  });
+
+  it('backs off after a failed read instead of hitting UBP on every view', async () => {
+    const live = source();
+    await live.get();
+    ubp.createClient.mockImplementation(() => {
+      throw new Error('network down');
+    });
+    now += MIN_REFRESH_INTERVAL_MS + 1;
+    expect((await live.get()).status).toBe('error');
+    const attempts = ubp.createClient.mock.calls.length;
+    now += FAILURE_BACKOFF_MS[0] - 1_000; // still backing off
+    const held = await live.get();
+    expect(held).toMatchObject({ status: 'error', reason: 'backing off' });
+    expect(held.progress?.summary.total).toBe(2);
+    expect(ubp.createClient.mock.calls.length).toBe(attempts);
+  });
+
+  it('pauses an hour when login fails in transit after the password was sent', async () => {
+    ubp.state.loginNetworkError = true;
+    const live = source();
+    expect((await live.get()).status).toBe('blocked');
+    ubp.state.loginNetworkError = false;
+    now += UNCERTAIN_BLOCK_MS - 60_000;
+    expect((await live.get()).status).toBe('blocked');
+    now += 120_000;
+    expect((await live.get()).status).toBe('live');
+  });
+
+  it('treats a lost session cookie (400 "origen de la ejecución") as an expired session', async () => {
+    const live = source();
+    await live.get();
+    ubp.state.expiry = 'cookie';
+    ubp.state.validKeys.clear();
+    now += MIN_REFRESH_INTERVAL_MS + 1;
+    expect((await live.get()).status).toBe('live');
+    expect(ubp.state.logins).toBe(2);
+  });
+
+  it('reports data it does not understand as "unrecognized", keeping the last copy', async () => {
+    const live = source();
+    await live.get();
+    ubp.state.subjects[0].status = 'ZZ';
+    now += MIN_REFRESH_INTERVAL_MS + 1;
+    const result = await live.get();
+    expect(result.status).toBe('unrecognized');
+    expect(result.progress?.summary.unknown).toBe(0);
   });
 });

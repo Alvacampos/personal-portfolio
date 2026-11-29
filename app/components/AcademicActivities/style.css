@@ -95,6 +95,7 @@
   &__evaluation {
     font-size: var(--font-12);
     color: var(--fg-muted);
+    white-space: nowrap;
   }
 
   &__outcome {
@@ -141,7 +142,7 @@
 @media screen and (min-width: $bp-md) {
   .academic-activities__row {
     /* Fixed tracks keep every row aligned (each row is its own grid). */
-    grid-template-columns: minmax(0, 1fr) 5rem 9.5rem 12.5rem;
+    grid-template-columns: minmax(0, 1fr) 7.5rem 9.5rem 12.5rem;
     align-items: center;
     gap: var(--space-12);
   }

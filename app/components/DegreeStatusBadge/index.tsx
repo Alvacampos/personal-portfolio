@@ -40,3 +40,13 @@ export default function DegreeStatusBadge({
     </span>
   );
 }
+
+/** "New" tag for subjects that changed since the visitor's last visit (§18). */
+export function NewBadge() {
+  const { formatMessage } = useIntl();
+  return (
+    <span className="degree-new-badge" title={formatMessage({ id: 'DEGREE_NEW_HINT' })}>
+      {formatMessage({ id: 'DEGREE_NEW' })}
+    </span>
+  );
+}

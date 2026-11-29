@@ -42,6 +42,8 @@ test.describe('Degree (/degree)', () => {
   });
 
   test('expand all / collapse all controls the whole plan', async ({ page }) => {
+    // "Live" only renders after hydration + the client live read → React handlers are attached.
+    await expect(page.getByRole('status')).toHaveText(/^Live from UBP/);
     const gpa = page.locator('#subject-gpa');
     await page.getByRole('button', { name: 'Expand all' }).click();
     await expect(gpa).toBeVisible();
@@ -80,6 +82,16 @@ test.describe('Degree (/degree)', () => {
       'href',
       '/degree'
     );
+  });
+
+  test('live data comes from /degree/live, which is private + noindex', async ({ request }) => {
+    const res = await request.get('/degree/live');
+    expect(res.ok()).toBe(true);
+    expect(res.headers()['cache-control']).toBe('private, no-store');
+    expect(res.headers()['x-robots-tag']).toBe('noindex');
+    const body = await res.json();
+    expect(body).toMatchObject({ sync: 'live' });
+    expect(body.progress.summary.total).toBe(19);
   });
 
   test('renders in Spanish', async ({ page }) => {

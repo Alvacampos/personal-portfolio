@@ -20,12 +20,18 @@ import { type DegreeProgress, transform } from './transform.ts';
 
 /** Two views within this window share one UBP fetch (bots / reload spam can't hammer UBP). */
 export const MIN_REFRESH_INTERVAL_MS = 10_000;
-/** After a login fails post-password, stop trying for a day (AD lockout guard). */
+/** After ADFS rejects the password, stop trying for a day (AD lockout guard). */
 export const AUTH_BLOCK_MS = 24 * 60 * 60 * 1000;
+/** After a transport failure post-password (ADFS may have counted it), pause an hour. */
+export const UNCERTAIN_BLOCK_MS = 60 * 60 * 1000;
+/** Back off after failed reads so a down/slow UBP isn't hit on every view (§18 F1). */
+export const FAILURE_BACKOFF_MS = [30_000, 60_000, 5 * 60_000, 15 * 60_000];
+/** Parallel exam fetches on a cold / changed read (§18 F4). */
+const EXAM_CONCURRENCY = 4;
 /** Rewrite the KV fallback copy at most this often unless the data changed (KV write quota). */
 const KV_REFRESH_MS = 10 * 60 * 1000;
 
-export type LiveStatus = 'live' | 'error' | 'blocked' | 'disabled';
+export type LiveStatus = 'live' | 'error' | 'unrecognized' | 'blocked' | 'disabled';
 
 export type LiveResult = {
   status: LiveStatus;
@@ -68,6 +74,8 @@ const K = {
   kvFingerprint: 'kvFingerprint',
   exams: 'exams',
   blockedUntil: 'authBlockedUntil',
+  failures: 'failures',
+  retryAt: 'retryAt',
 } as const;
 
 /** Rethrow session expiry (handled by re-login); swallow anything else for optional calls. */
@@ -108,6 +116,10 @@ export class LiveDegreeSource {
     if (last && this.now() - lastAt < MIN_REFRESH_INTERVAL_MS) {
       return { status: 'live', progress: last, fetchedAt: lastIso };
     }
+    const retryAt = (await storage.get<number>(K.retryAt)) ?? 0;
+    if (retryAt > this.now()) {
+      return { status: 'error', progress: last, fetchedAt: lastIso, reason: 'backing off' };
+    }
     this.inflight ??= this.refresh(last, lastIso).finally(() => {
       this.inflight = null;
     });
@@ -138,24 +150,29 @@ export class LiveDegreeSource {
         data = await this.fetchAll(undefined); // one re-login, then give up
       }
     } catch (err) {
-      if (err instanceof AdfsError && err.kind === 'credentials') {
-        await storage.put(K.blockedUntil, this.now() + AUTH_BLOCK_MS);
+      if (err instanceof AdfsError && (err.kind === 'credentials' || err.kind === 'uncertain')) {
+        const pause = err.kind === 'credentials' ? AUTH_BLOCK_MS : UNCERTAIN_BLOCK_MS;
+        await storage.put(K.blockedUntil, this.now() + pause);
         this.log.error(
-          `ubp: login failed after sending the password — paused 24 h (${err.message})`
+          `ubp: login failed after sending the password — paused ${pause / 3_600_000} h (${err.message})`
         );
         return fallback('blocked', 'login failed');
       }
+      await this.recordFailure();
       this.log.error(`ubp: live fetch failed — ${(err as Error).message}`);
       return fallback('error', 'portal unreachable');
     }
 
     const implausible = implausibleReason(data);
     if (implausible) {
+      await this.recordFailure();
       this.log.error(`ubp: snapshot rejected (${implausible}) — keeping the previous one`);
-      return fallback('error', 'unexpected portal data');
+      return fallback('unrecognized', 'unexpected portal data');
     }
 
     const at = this.now();
+    await storage.delete(K.failures);
+    await storage.delete(K.retryAt);
     await storage.put(K.snapshot, data);
     await storage.put(K.fetchedAt, at);
     await this.mirrorToKv(data, at);
@@ -212,16 +229,22 @@ export class LiveDegreeSource {
   ): Promise<Record<string, RawExam[]>> {
     const { storage } = this.deps;
     const cache = (await storage.get<ExamCache>(K.exams)) ?? {};
+    const queue = subjects.filter(
+      (s) => ['A', 'R', 'RP'].includes(s.status) && cache[s.subjectCode]?.status !== s.status
+    );
     let changed = false;
-    for (const s of subjects) {
-      if (!['A', 'R', 'RP'].includes(s.status)) continue;
-      if (cache[s.subjectCode]?.status === s.status) continue;
-      const rows = await soft(() => ubp.exams(s.encryptedId));
-      if (rows) {
-        cache[s.subjectCode] = { status: s.status, rows };
-        changed = true;
+    // Small worker pool: a cold read fetches ~12 subjects' exams (§18 F4).
+    const worker = async () => {
+      for (let next = queue.shift(); next; next = queue.shift()) {
+        const subject = next;
+        const rows = await soft(() => ubp.exams(subject.encryptedId));
+        if (rows) {
+          cache[subject.subjectCode] = { status: subject.status, rows };
+          changed = true;
+        }
       }
-    }
+    };
+    await Promise.all(Array.from({ length: Math.min(EXAM_CONCURRENCY, queue.length) }, worker));
     if (changed) await storage.put(K.exams, cache);
     return Object.fromEntries(Object.entries(cache).map(([code, v]) => [code, v.rows]));
   }
@@ -240,6 +263,15 @@ export class LiveDegreeSource {
     } catch (err) {
       this.log.warn(`ubp: KV mirror failed — ${(err as Error).message}`);
     }
+  }
+
+  /** Backoff after failed reads; reset on the next success (§18 F1). */
+  private async recordFailure() {
+    const { storage } = this.deps;
+    const failures = ((await storage.get<number>(K.failures)) ?? 0) + 1;
+    const wait = FAILURE_BACKOFF_MS[Math.min(failures, FAILURE_BACKOFF_MS.length) - 1];
+    await storage.put(K.failures, failures);
+    await storage.put(K.retryAt, this.now() + wait);
   }
 
   /** Learn the portal's real session timeout from production (§17). */

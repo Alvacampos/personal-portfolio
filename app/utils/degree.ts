@@ -17,7 +17,17 @@ export type DegreeSemester = DegreeProgressData['years'][number]['semesters'][nu
  * read failed, login is paused after a failure, or the Worker isn't configured — showing the
  * last copy.
  */
-export type DegreeSyncState = 'syncing' | 'live' | 'error' | 'blocked' | 'disabled';
+export type DegreeSyncState =
+  'syncing' | 'live' | 'error' | 'unrecognized' | 'blocked' | 'disabled';
+
+/** What `/degree/live` returns (§18 F2): the live read, or the last copy + why it isn't live. */
+export type LiveView = {
+  sync: DegreeSyncState;
+  progress: DegreeProgressData | null;
+  fetchedAt: string | null;
+  /** Client clock when this view arrived — anchors the relative "checked … ago" (render stays pure). */
+  receivedAt?: number;
+};
 
 export const allSubjects = (p: DegreeProgressData): DegreeSubject[] =>
   p.years.flatMap((y) => y.semesters.flatMap((s) => s.subjects));
@@ -199,4 +209,29 @@ export function activitiesDigest(rows: ActivityRow[]) {
       .length,
     average: scores.length ? round1(scores.reduce((a, b) => a + b, 0) / scores.length) : null,
   };
+}
+
+// ── "New since your last visit" (§18) ───────────────────────────────────────
+
+/** Per-subject fingerprint of what a visitor would notice changing. */
+export function subjectSignatures(progress: DegreeProgressData): Record<string, string> {
+  return Object.fromEntries(
+    allSubjects(progress).map((s) => [
+      s.code,
+      [
+        s.status,
+        s.finalGrade?.grade ?? '',
+        ...s.evaluations.map((e) => `${e.name}:${e.result.status}:${e.result.score ?? ''}`),
+      ].join('|'),
+    ])
+  );
+}
+
+/** Codes whose signature differs from what this browser saw last time. Empty on a first visit. */
+export function changedSince(
+  previous: Record<string, string> | null,
+  current: Record<string, string>
+): Set<string> {
+  if (!previous) return new Set();
+  return new Set(Object.keys(current).filter((code) => previous[code] !== current[code]));
 }

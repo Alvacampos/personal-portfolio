@@ -76,3 +76,16 @@
     color: var(--fg-muted);
   }
 }
+
+/* "New since your last visit" tag, used by DegreeTree + AcademicActivities (§18). */
+.degree-new-badge {
+  display: inline-block;
+  padding: 0 var(--space-8);
+  border-radius: 999px;
+  background: var(--accent-muted);
+  color: var(--accent-on-muted);
+  font-size: var(--font-12);
+  font-weight: var(--weight-700);
+  line-height: 1.6;
+  white-space: nowrap;
+}

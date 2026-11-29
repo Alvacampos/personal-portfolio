@@ -71,4 +71,10 @@ describe('DegreeTree', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
     expect(all().some(Boolean)).toBe(false);
   });
+
+  it('marks subjects changed since the last visit as New', () => {
+    renderWithProviders(<DegreeTree progress={F} changed={new Set(['PLN'])} />);
+    expect(within(document.getElementById('subject-pln')!).getByText('New')).toBeInTheDocument();
+    expect(within(document.getElementById('subject-aa')!).queryByText('New')).toBeNull();
+  });
 });
