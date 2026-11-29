@@ -7,6 +7,8 @@
   --degree-regular: #58a6ff;
   --degree-review: #d29922;
   --degree-blocked: #6e7681;
+  /* Text on a filled --degree-approved pill (final grades). */
+  --degree-on-approved: #0a241b;
 }
 
 [data-theme='light'] {
@@ -14,6 +16,7 @@
   --degree-regular: #0969da;
   --degree-review: #9a6700;
   --degree-blocked: #8c959f;
+  --degree-on-approved: #ffffff;
 }
 
 .degree-status {
@@ -72,4 +75,17 @@
     font-family: 'Monaspace Neon', ui-monospace, 'SF Mono', monospace;
     color: var(--fg-muted);
   }
+}
+
+/* "New since your last visit" tag, used by DegreeTree + AcademicActivities (§18). */
+.degree-new-badge {
+  display: inline-block;
+  padding: 0 var(--space-8);
+  border-radius: 999px;
+  background: var(--accent-muted);
+  color: var(--accent-on-muted);
+  font-size: var(--font-12);
+  font-weight: var(--weight-700);
+  line-height: 1.6;
+  white-space: nowrap;
 }

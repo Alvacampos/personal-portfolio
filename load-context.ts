@@ -9,6 +9,10 @@ declare global {
     // Optional on purpose: it is only required once TURNSTILE_SITE_KEY
     // (a wrangler.jsonc var) is non-empty. See app/utils/turnstile.ts.
     TURNSTILE_SECRET_KEY?: string;
+    // Service binding to the UBP degree Worker (wrangler.jsonc `services`). Also emitted by
+    // `npm run cf-typegen`; declared here with the same type so the two merge and a stale
+    // generated file still typechecks.
+    UBP_SYNC: Fetcher;
   }
 }
 

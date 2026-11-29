@@ -58,6 +58,7 @@ export const DEGREE_PROGRESS_FIXTURE: DegreeProgressData = {
     code: 'LIC-EN-IA-2025-D',
     semesters: 3,
     monthsPerSemester: 6,
+    entryPeriod: '01/2026',
   },
   summary: {
     total: 19,
@@ -75,6 +76,7 @@ export const DEGREE_PROGRESS_FIXTURE: DegreeProgressData = {
       semesters: [
         {
           semester: 1,
+          period: '01/2026',
           subjects: [
             passed('AED', 'Algoritmos y Estructuras de Datos', 7, '2026-07-20'),
             passed('EIA', 'Ética en Inteligencia Artificial', 9, '2026-07-22'),
@@ -86,6 +88,7 @@ export const DEGREE_PROGRESS_FIXTURE: DegreeProgressData = {
         },
         {
           semester: 2,
+          period: '02/2026',
           subjects: [
             {
               code: 'AA',
@@ -135,6 +138,7 @@ export const DEGREE_PROGRESS_FIXTURE: DegreeProgressData = {
       semesters: [
         {
           semester: 3,
+          period: null,
           subjects: [
             blocked('GPA', 'Gestión de Proyectos Ágiles'),
             blocked('IAN', 'Inteligencia Artificial en Negocios'),

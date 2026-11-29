@@ -8,19 +8,19 @@ import LocaleToggle from './index';
 describe('LocaleToggle', () => {
   it('renders one button per supported locale and marks the current one pressed', () => {
     renderWithProviders(<LocaleToggle current="en" />);
-    const en = screen.getByRole('button', { name: /switch to en/i });
-    const es = screen.getByRole('button', { name: /switch to es/i });
+    const en = screen.getByRole('button', { name: 'EN selected, switch to ES' });
+    const es = screen.getByRole('button', { name: 'Switch to ES' });
     expect(en).toHaveAttribute('aria-pressed', 'true');
     expect(es).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('flips the pressed state when current is the other locale', () => {
     renderWithProviders(<LocaleToggle current="es" />);
-    expect(screen.getByRole('button', { name: /switch to es/i })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'ES selected, switch to EN' })).toHaveAttribute(
       'aria-pressed',
       'true'
     );
-    expect(screen.getByRole('button', { name: /switch to en/i })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Switch to EN' })).toHaveAttribute(
       'aria-pressed',
       'false'
     );
@@ -39,21 +39,21 @@ describe('LocaleToggle', () => {
 
     it('writes the locale cookie so the choice persists cross-page', () => {
       renderWithProviders(<LocaleToggle current="en" />);
-      fireEvent.click(screen.getByRole('button', { name: /switch to es/i }));
+      fireEvent.click(screen.getByRole('button', { name: 'Switch to ES' }));
       expect(document.cookie).toMatch(/(?:^|; )locale=es(?:;|$)/);
     });
 
     it('also mirrors the choice into localStorage as a fallback channel', () => {
       renderWithProviders(<LocaleToggle current="en" />);
-      fireEvent.click(screen.getByRole('button', { name: /switch to es/i }));
+      fireEvent.click(screen.getByRole('button', { name: 'Switch to ES' }));
       expect(localStorage.getItem('locale')).toBe('es');
     });
 
-    it('is a no-op when clicking the already-active locale', () => {
+    it('toggles to the other locale when the already-active side is clicked', () => {
       renderWithProviders(<LocaleToggle current="es" />);
-      fireEvent.click(screen.getByRole('button', { name: /switch to es/i }));
-      expect(document.cookie).not.toMatch(/locale=/);
-      expect(localStorage.getItem('locale')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'ES selected, switch to EN' }));
+      expect(document.cookie).toMatch(/(?:^|; )locale=en(?:;|$)/);
+      expect(localStorage.getItem('locale')).toBe('en');
     });
   });
 });

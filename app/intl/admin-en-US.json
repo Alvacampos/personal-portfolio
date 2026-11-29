@@ -77,5 +77,6 @@
   "LOCALE_TOGGLE_LABEL": "Language",
   "LOCALE_TOGGLE_SWITCH_TO": "Switch to {locale}",
   "THEME_TOGGLE_TO_DARK": "Switch to dark mode",
-  "THEME_TOGGLE_TO_LIGHT": "Switch to light mode"
+  "THEME_TOGGLE_TO_LIGHT": "Switch to light mode",
+  "LOCALE_TOGGLE_ACTIVE": "{current} selected, switch to {next}"
 }

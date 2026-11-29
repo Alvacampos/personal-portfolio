@@ -5,15 +5,45 @@
   flex-direction: column;
   gap: var(--space-12);
 
+  &__heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-12);
+  }
+
   &__title {
     margin: 0;
     font-size: var(--font-20);
   }
 
+  /* Expand all / Collapse all (§16 C6). */
+  &__toggle-all {
+    background: transparent;
+    border: none;
+    padding: var(--space-4) var(--space-8);
+    border-radius: var(--border-6);
+    color: var(--accent);
+    font-family: 'Monaspace Neon', ui-monospace, 'SF Mono', monospace;
+    font-size: var(--font-12);
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+      background: var(--bg-elevated);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+  }
+
   &__years,
   &__semesters,
   &__subjects,
-  &__evaluations {
+  &__chips {
     margin: 0;
     padding: 0;
     list-style: none;
@@ -91,26 +121,51 @@
   }
 
   &__count {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-8);
     color: var(--fg-base);
+  }
+
+  /* Mini passed/total bar (§16 C4); --progress is set inline. */
+  &__bar {
+    position: relative;
+    width: 40px;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-default);
+    overflow: hidden;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: var(--progress, 0%);
+      background: var(--degree-approved);
+    }
   }
 
   &__subject {
     padding: var(--space-8);
     border-radius: var(--border-6);
     scroll-margin-top: var(--space-80);
+    outline: none;
 
-    /* Landing spot for "Next up" deep links. */
-    &:target {
+    /* Landing spot for deep links (focus + :target). */
+    &:target,
+    &:focus-visible {
       background: var(--accent-muted);
       box-shadow: inset 2px 0 0 var(--accent);
     }
 
-    &:target .degree-tree__name {
+    &:target .degree-tree__name,
+    &:focus-visible .degree-tree__name {
       color: var(--accent-on-muted);
     }
   }
 
-  /* Phones: code + name on one line, status (+ final grade) below. */
+  /* Phones: code + name on one line; status, then evaluation chips below. */
   &__subject-row {
     display: grid;
     grid-template-columns: 3.5rem 1fr;
@@ -139,63 +194,60 @@
     gap: var(--space-4) var(--space-12);
   }
 
+  /* Final grade = filled pill; partials are the small outlined chips (§16 C2). */
   &__grade {
+    padding: 1px var(--space-8);
+    border-radius: 999px;
+    background: var(--degree-approved);
+    color: var(--degree-on-approved);
     font-family: 'Monaspace Neon', ui-monospace, 'SF Mono', monospace;
     font-size: var(--font-12);
     font-weight: var(--weight-700);
-    color: var(--fg-base);
+    white-space: nowrap;
   }
 
-  /* Evaluations: the "what unlocks the final" children of a subject. */
-  &__evaluations {
-    margin: var(--space-4) 0 0 calc(3.5rem + var(--space-8));
-    padding-left: var(--space-12);
-    border-left: 1px dashed var(--border-default);
-  }
-
-  &__evaluation {
+  /* Evaluations inline on the subject row (§16 C3). */
+  &__chips {
+    grid-column: 2 / -1;
     display: flex;
     flex-wrap: wrap;
-    justify-content: space-between;
-    gap: var(--space-4) var(--space-12);
-    padding: var(--space-4) 0;
-    font-size: var(--font-12);
+    gap: var(--space-4) var(--space-8);
   }
 
-  &__evaluation-name {
+  &__chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--space-8);
+    padding: 1px var(--space-8);
+    border: 1px solid var(--border-default);
+    border-radius: 999px;
+    font-size: var(--font-12);
     color: var(--fg-muted);
   }
 
-  &__result {
+  &__chip-result {
     font-family: 'Monaspace Neon', ui-monospace, 'SF Mono', monospace;
     font-weight: var(--weight-700);
     color: var(--fg-base);
-  }
-
-  &__result--approved {
-    color: var(--degree-approved);
   }
 
   /* Modifier = the raw result status (camelCase, from the schema enum). */
-  &__result--pendingReview {
+  &__chip--approved &__chip-result {
+    color: var(--degree-approved);
+  }
+
+  &__chip--pendingReview,
+  &__chip--pending {
+    border-color: var(--degree-review);
+  }
+
+  &__chip--pendingReview &__chip-result,
+  &__chip--pending &__chip-result {
     color: var(--degree-review);
-  }
-
-  &__result--failed {
-    color: var(--fg-muted);
-  }
-
-  &__sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 }
 
-/* Tablet+: one row per subject — code · name · status/grade (right-aligned). */
+/* Tablet+: code · name · status/grade on one row; chips under the name. */
 @media screen and (min-width: $bp-md) {
   .degree-tree {
     &__subject-row {
@@ -205,10 +257,6 @@
     &__status {
       grid-column: auto;
       justify-content: flex-end;
-    }
-
-    &__evaluations {
-      margin-left: calc(4rem + var(--space-8));
     }
   }
 }

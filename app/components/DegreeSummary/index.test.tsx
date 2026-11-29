@@ -16,9 +16,24 @@ describe('DegreeSummary', () => {
 
   it('links each pending final into the tree', () => {
     renderWithProviders(<DegreeSummary progress={F} />);
-    expect(screen.getByRole('link', { name: 'AA' })).toHaveAttribute('href', '#subject-aa');
-    expect(screen.getByRole('link', { name: 'TDVM' })).toHaveAttribute('href', '#subject-tdvm');
-    expect(screen.getByRole('link', { name: 'PLN' })).toHaveAttribute('href', '#subject-pln');
+    expect(
+      screen.getByRole('link', { name: 'Aprendizaje Automático (Machine Learning) AA' })
+    ).toHaveAttribute('href', '#subject-aa');
+    expect(screen.getByRole('link', { name: /Técnicas de Diseño.* TDVM/ })).toHaveAttribute(
+      'href',
+      '#subject-tdvm'
+    );
+    expect(screen.getByRole('link', { name: /Procesamiento.* PLN/ })).toHaveAttribute(
+      'href',
+      '#subject-pln'
+    );
+  });
+
+  it('labels the strip by semester and shows the planned completion', () => {
+    renderWithProviders(<DegreeSummary progress={F} />);
+    expect(['S1', 'S2', 'S3'].map((l) => screen.getByText(l))).toHaveLength(3);
+    // Entry 01/2026 + 3 semesters → last term 01/2027 (Mar–Jul) → Jul 2027.
+    expect(screen.getByText('Planned completion Jul 2027')).toBeInTheDocument();
   });
 
   it('exposes the cell strip as one labelled image', () => {
@@ -30,11 +45,31 @@ describe('DegreeSummary', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows the stale hint only when asked', () => {
-    const { rerender } = renderWithProviders(<DegreeSummary progress={F} />);
-    expect(screen.queryByText(/may be out of date/)).not.toBeInTheDocument();
-    rerender(<DegreeSummary progress={F} stale />);
-    expect(screen.getByText(/may be out of date/)).toBeInTheDocument();
+  it('states where the data came from', () => {
+    const fetchedAt = '2026-11-29T15:30:00.000Z';
+    const { rerender } = renderWithProviders(
+      <DegreeSummary
+        progress={F}
+        sync="live"
+        fetchedAt={fetchedAt}
+        receivedAt={Date.parse(fetchedAt) + 120_000}
+      />
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Live from UBP · checked 2 minutes ago');
+    expect(screen.getByTitle(/Nov 29, 2026/)).toBeInTheDocument();
+    rerender(<DegreeSummary progress={F} sync="syncing" />);
+    expect(screen.getByRole('status')).toHaveTextContent(/^Syncing with UBP… · showing data from/);
+    rerender(<DegreeSummary progress={F} sync="error" />);
+    expect(screen.getByRole('status')).toHaveTextContent(/^Couldn't reach UBP/);
+    rerender(<DegreeSummary progress={F} sync="unrecognized" />);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /^UBP returned data we don't understand yet/
+    );
+  });
+
+  it('counts updates since the last visit', () => {
+    renderWithProviders(<DegreeSummary progress={F} changes={2} />);
+    expect(screen.getByText('2 updates since your last visit')).toBeInTheDocument();
   });
 
   it('switches to the completed sentence once everything is passed', () => {

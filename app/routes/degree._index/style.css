@@ -65,9 +65,20 @@
     background: var(--degree-review);
   }
 
+  &__empty--syncing &__empty-dot {
+    background: var(--degree-regular);
+    animation: degree-sync-pulse 1s ease-in-out infinite;
+  }
+
   &__empty-body {
     margin: 0;
     color: var(--fg-muted);
     font-size: var(--font-14);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .degree-route__empty--syncing .degree-route__empty-dot {
+    animation: none;
   }
 }

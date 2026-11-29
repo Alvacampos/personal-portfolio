@@ -36,6 +36,9 @@ type Props = {
  *      so the next render uses the new locale immediately. Keeps the
  *      URL shareable + crawlable too — Google indexes each locale at
  *      a distinct URL.
+ *   Clicking either half toggles: the inactive side selects that locale,
+ *   the active side cycles to the next one (with two locales, any click
+ *   on the pill switches language).
  *   4. Mark the new active button with a transient `--popping`
  *      modifier so CSS plays a brief 1.0 → 1.08 → 1.0 scale on it —
  *      gives the click a tactile feedback beat without being noisy.
@@ -82,6 +85,7 @@ export default function LocaleToggle({ current }: Props) {
   // depends on the active button's index in SUPPORTED_LOCALES — adding
   // a third locale later requires no JS change beyond the array.
   const activeIndex = SUPPORTED_LOCALES.indexOf(current);
+  const nextLocale = SUPPORTED_LOCALES[(activeIndex + 1) % SUPPORTED_LOCALES.length];
 
   return (
     <div
@@ -105,12 +109,17 @@ export default function LocaleToggle({ current }: Props) {
             ]
               .filter(Boolean)
               .join(' ')}
-            onClick={() => selectLocale(locale)}
+            // The active half also toggles — it switches to the next locale.
+            onClick={() => selectLocale(isActive ? nextLocale : locale)}
             aria-pressed={isActive}
-            aria-label={formatMessage(
-              { id: 'LOCALE_TOGGLE_SWITCH_TO' },
-              { locale: locale.toUpperCase() }
-            )}
+            aria-label={
+              isActive
+                ? formatMessage(
+                    { id: 'LOCALE_TOGGLE_ACTIVE' },
+                    { current: locale.toUpperCase(), next: nextLocale.toUpperCase() }
+                  )
+                : formatMessage({ id: 'LOCALE_TOGGLE_SWITCH_TO' }, { locale: locale.toUpperCase() })
+            }
           >
             {locale.toUpperCase()}
           </button>

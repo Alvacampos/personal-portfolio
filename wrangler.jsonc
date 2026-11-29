@@ -49,6 +49,9 @@
   // Same KV namespace the Pages project used — namespaces are
   // account-level, not product-scoped, so the id + preview_id
   // carry over untouched from wrangler.toml.
+  // Private link to the UBP degree Worker (wrangler.ubp-sync.jsonc): /degree asks it for live
+  // data on every render. No public URL exists for that Worker; it holds the UBP secrets.
+  "services": [{ "binding": "UBP_SYNC", "service": "gonzalo-alvarez-campos-cv-ubp-sync" }],
   "kv_namespaces": [
     {
       "binding": "RATELIMIT_KV",

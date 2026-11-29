@@ -42,13 +42,19 @@ export type DegreeProgress = {
     code: string | null;
     semesters: number;
     monthsPerSemester: number;
+    /** Entry term "TT/YYYY" — anchors planned terms of not-started semesters. */
+    entryPeriod: string | null;
   };
   summary: Record<SubjectStatus, number> & {
     total: number;
     average: number | null;
     averageWithDeferrals: number | null;
   };
-  years: { year: number; semesters: { semester: number; subjects: Subject[] }[] }[];
+  years: {
+    year: number;
+    /** `period`: the term the semester was taken, "TT/YYYY"; null when not started yet. */
+    semesters: { semester: number; period: string | null; subjects: Subject[] }[];
+  }[];
 };
 
 export type RawDegreeInput = {
@@ -125,6 +131,18 @@ function toNumber(value: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** "202602" → "02/2026". */
+export function toPeriod(coursePeriod: string | null | undefined): string | null {
+  const m = /^(\d{4})(\d{2})$/.exec(String(coursePeriod ?? '').trim());
+  return m ? `${m[2]}/${m[1]}` : null;
+}
+
+const mostCommon = (values: string[]): string | null => {
+  const counts = new Map<string, number>();
+  for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+};
+
 const day = (iso: string | null | undefined) => (iso ? String(iso).slice(0, 10) : null);
 
 /** Latest approved exam, from career/exams rows `{ date, grade: '8.00', gradeText, approved }`. */
@@ -193,6 +211,7 @@ export function transform(raw: RawDegreeInput, meta: { syncedAt: string }): Degr
     unknown: 0,
   };
   const years = new Map<number, Map<number, Subject[]>>();
+  const periods = new Map<number, string[]>();
 
   const ordered = [...subjects].sort(
     (a, b) => Number(a.semester) - Number(b.semester) || (a.rowNumber ?? 0) - (b.rowNumber ?? 0)
@@ -212,6 +231,10 @@ export function transform(raw: RawDegreeInput, meta: { syncedAt: string }): Degr
     years.set(year, sems);
     const list = sems.get(semester) ?? [];
     sems.set(semester, list);
+    // Not-started subjects echo the current term, so only taken subjects date a semester.
+    const period = toPeriod(s.coursePeriod);
+    if (period && status !== 'blocked')
+      periods.set(semester, [...(periods.get(semester) ?? []), period]);
     list.push({
       code: s.subjectCode,
       name: titleCaseEs(s.subjectName),
@@ -233,6 +256,9 @@ export function transform(raw: RawDegreeInput, meta: { syncedAt: string }): Degr
       code: raw.careerInfo?.careerCode ?? null,
       semesters: Math.max(...subjects.map((s) => Number(s.semester))),
       monthsPerSemester: 6,
+      entryPeriod: /^\d{2}\/\d{4}$/.test(raw.curriculum?.entryPeriod ?? '')
+        ? raw.curriculum!.entryPeriod!
+        : null,
     },
     summary: {
       ...counts,
@@ -245,7 +271,11 @@ export function transform(raw: RawDegreeInput, meta: { syncedAt: string }): Degr
         year,
         semesters: [...sems.entries()]
           .sort(([a], [b]) => a - b)
-          .map(([semester, list]) => ({ semester, subjects: list })),
+          .map(([semester, list]) => ({
+            semester,
+            period: mostCommon(periods.get(semester) ?? []),
+            subjects: list,
+          })),
       })),
   };
 }

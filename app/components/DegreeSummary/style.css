@@ -15,11 +15,12 @@
     color: var(--fg-base);
   }
 
+  /* Phones: one fact per line, no dangling "·" separators. */
   &__meta {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-8);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-4);
     margin: 0;
     font-family: 'Monaspace Neon', ui-monospace, 'SF Mono', monospace;
     font-size: var(--font-14);
@@ -31,13 +32,37 @@
     font-weight: var(--weight-700);
   }
 
-  &__synced--stale {
+  &__synced {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-8);
+  }
+
+  &__synced--live {
+    color: var(--degree-approved);
+  }
+
+  &__synced--error,
+  &__synced--blocked {
     color: var(--degree-review);
+  }
+
+  /* "Syncing…" heartbeat; static under reduced motion. */
+  &__pulse {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--degree-regular);
+    animation: degree-sync-pulse 1s ease-in-out infinite;
   }
 
   &__sep {
     color: var(--accent);
     font-weight: var(--weight-700);
+  }
+
+  &__meta > &__sep {
+    display: none;
   }
 
   /* Cell gap + radius mirror TenureHeatmap (3px / 2px); 16px cells on phones, the heatmap's
@@ -50,7 +75,26 @@
 
   &__strip-group {
     display: inline-flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  /* First semester of a later year: extra space marks the year boundary. */
+  &__strip-group--new-year {
+    margin-left: var(--space-12);
+    padding-left: var(--space-12);
+    border-left: 1px dashed var(--border-default);
+  }
+
+  &__strip-cells {
+    display: inline-flex;
     gap: 3px;
+  }
+
+  &__strip-label {
+    font-family: 'Monaspace Neon', ui-monospace, 'SF Mono', monospace;
+    font-size: var(--font-12);
+    color: var(--fg-muted);
   }
 
   &__cell {
@@ -108,9 +152,7 @@
     color: var(--fg-muted);
   }
 
-  &__code-link {
-    font-family: 'Monaspace Neon', ui-monospace, 'SF Mono', monospace;
-    font-weight: var(--weight-700);
+  &__subject-link {
     color: var(--accent);
     text-decoration: none;
     padding: 0 var(--space-4);
@@ -124,6 +166,45 @@
     }
   }
 
+  &__code {
+    font-family: 'Monaspace Neon', ui-monospace, 'SF Mono', monospace;
+    font-size: var(--font-12);
+    color: var(--fg-muted);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--border-default);
+    border-radius: var(--border-4);
+  }
+
+  &__synced--unrecognized {
+    color: var(--degree-review);
+  }
+
+  /* "N updates since your last visit" (per-browser, §18). */
+  &__changes {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-8);
+    align-self: flex-start;
+    margin: 0;
+    padding: 2px var(--space-12);
+    border-radius: 999px;
+    background: var(--accent-muted);
+    color: var(--accent-on-muted);
+    font-size: var(--font-12);
+    font-weight: var(--weight-700);
+  }
+
+  &__new-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  &__completion {
+    color: var(--fg-base);
+  }
+
   & .degree-summary__next-row .degree-summary__sep {
     margin: 0 var(--space-4);
   }
@@ -133,6 +214,16 @@
   .degree-summary {
     padding: var(--space-20);
 
+    &__meta {
+      flex-flow: row wrap;
+      align-items: center;
+      gap: var(--space-8);
+    }
+
+    &__meta > &__sep {
+      display: inline;
+    }
+
     &__headline {
       font-size: var(--font-20);
     }
@@ -141,5 +232,17 @@
       width: 22px;
       height: 22px;
     }
+  }
+}
+
+@keyframes degree-sync-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .degree-summary__pulse {
+    animation: none;
   }
 }

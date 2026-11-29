@@ -44,6 +44,8 @@ export default [
   {
     settings: {
       react: { version: 'detect' },
+      // Provided by the Workers runtime, not node_modules (workers/ubp-sync.ts → DurableObject).
+      'import/core-modules': ['cloudflare:workers'],
     },
   },
 
@@ -224,8 +226,8 @@ export default [
   // dedicated sync Worker next to the institutional UBP password. It must stay
   // free of npm dependencies so a compromised/auto-merged package can never
   // execute in that isolate (docs/degree-section-investigation.md §14.2 S1).
-  // Only same-folder relative imports (and the Worker → app/utils/ubp hop)
-  // are allowed. Tests are exempt (vitest, node:crypto for parity checks).
+  // Only same-folder relative imports, the Worker → app/utils/ubp hop and the
+  // runtime's own `cloudflare:workers` (Durable Object base class) are allowed. Tests are exempt (vitest, node:crypto for parity checks).
   {
     files: ['app/utils/ubp/**/*.ts', 'workers/ubp-sync.ts'],
     ignores: ['**/*.test.ts'],
@@ -235,7 +237,7 @@ export default [
         {
           patterns: [
             {
-              regex: '^(?!\\./[\\w.-]+$|\\.\\./app/utils/ubp/[\\w.-]+$)',
+              regex: '^(?!\\./[\\w.-]+$|\\.\\./app/utils/ubp/[\\w.-]+$|cloudflare:workers$)',
               message:
                 'app/utils/ubp must stay dependency-free (it runs next to the UBP password). Use Web APIs and same-folder imports only.',
             },

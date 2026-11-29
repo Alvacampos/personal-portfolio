@@ -23,9 +23,8 @@ export type AppLoadContext = Readonly<RouterContextProvider> & {
 // vars come from wrangler.jsonc `vars` at prod runtime; in Vite dev
 // we fall back to sane placeholders so the action code can run.
 const DEV_KV_MAP = new Map<string, string>([
-  // /degree reads the UBP snapshot the sync Worker writes in prod. Dev, Playwright and the
-  // visual baselines get the SYNTHETIC fixture instead (never real grades). `syncedAt` is
-  // pinned to boot time so the "may be out of date" hint never flips on the visual baseline.
+  // /degree paints first from the KV fallback copy the UBP Worker mirrors in prod. Dev,
+  // Playwright and the visual baselines get the SYNTHETIC fixture instead (never real grades).
   [
     DEGREE_KV_KEY,
     JSON.stringify({ ...DEGREE_PROGRESS_FIXTURE, syncedAt: new Date().toISOString() }),
@@ -46,9 +45,25 @@ const DEV_STUB_KV = {
   getWithMetadata: async () => ({ value: null, metadata: null, cacheStatus: null }),
 } as unknown as KVNamespace;
 
+// Stands in for the UBP degree Worker's `/live` endpoint (prod: service binding → Durable
+// Object → UBP). Answers with the synthetic fixture after a short delay so dev + E2E exercise
+// the same "Syncing…" → live swap as production.
+const DEV_STUB_UBP_SYNC = {
+  fetch: async () => {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const at = new Date().toISOString();
+    return Response.json({
+      status: 'live',
+      progress: { ...DEGREE_PROGRESS_FIXTURE, syncedAt: at },
+      fetchedAt: at,
+    });
+  },
+} as unknown as Fetcher;
+
 const DEV_STUB_CLOUDFLARE: Cloudflare = {
   env: {
     RATELIMIT_KV: DEV_STUB_KV,
+    UBP_SYNC: DEV_STUB_UBP_SYNC,
     ASSETS: undefined,
     CONTACT_FROM: 'onboarding@resend.dev',
     CONTACT_TO: 'gonzaloralvarezcampos@gmail.com',

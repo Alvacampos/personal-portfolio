@@ -4,14 +4,22 @@ import { DEGREE_PROGRESS_FIXTURE as F } from '~/data/degree-progress-fixture';
 import type { DegreeProgressData } from '~/data/degree-progress-schema';
 
 import {
+  activitiesDigest,
+  addTerms,
+  changedSince,
   currentActivities,
   currentYear,
+  evaluationLabel,
   isSemesterOpenByDefault,
-  isStale,
   nextUp,
   parsePeriod,
+  plannedCompletion,
   semesterStats,
+  semesterTerm,
+  sortActivities,
   subjectAnchor,
+  subjectSignatures,
+  termRange,
 } from './degree';
 
 const withStatuses = (status: 'approved' | 'blocked'): DegreeProgressData => ({
@@ -86,13 +94,49 @@ describe('degree view-model', () => {
     expect(parsePeriod('02/2026')).toEqual({ term: 2, year: 2026 });
   });
 
-  it('flags snapshots older than three days as stale', () => {
-    const synced = Date.parse(F.syncedAt);
-    expect(isStale(F.syncedAt, synced + 3 * 86_400_000)).toBe(false);
-    expect(isStale(F.syncedAt, synced + 4 * 86_400_000)).toBe(true);
-  });
-
   it('builds stable anchors for deep links', () => {
     expect(subjectAnchor('S-AD')).toBe('subject-s-ad');
+  });
+
+  it('maps terms to month ranges and plans future ones from the entry term', () => {
+    expect(termRange('01/2026')).toEqual({ year: 2026, fromMonth: 2, toMonth: 6 });
+    expect(termRange('02/2026')).toEqual({ year: 2026, fromMonth: 7, toMonth: 11 });
+    expect(addTerms('01/2026', 2)).toBe('01/2027');
+    expect(addTerms('02/2026', 1)).toBe('01/2027');
+    const [s3] = F.years[1].semesters;
+    expect(semesterTerm(F, s3)).toEqual({ period: '01/2027', planned: true });
+    expect(semesterTerm(F, F.years[0].semesters[1])).toEqual({ period: '02/2026', planned: false });
+    expect(plannedCompletion(F)).toEqual({ year: 2027, month: 6 });
+    expect(semesterTerm({ ...F, plan: { ...F.plan, entryPeriod: null } }, s3)).toBeNull();
+  });
+
+  it('shortens partial labels and keeps anything else raw', () => {
+    expect(evaluationLabel('Ev. Parcial N° 2')).toEqual({ id: 'DEGREE_EVAL_PARTIAL', number: 2 });
+    expect(evaluationLabel('Trabajo Práctico Final')).toBeNull();
+  });
+
+  it('orders activities by urgency and digests them', () => {
+    const { rows } = currentActivities(F);
+    expect(sortActivities(rows).map((r) => r.subject.code)).toEqual([
+      'PLN',
+      'AA',
+      'TDVM',
+      'BD',
+      'S-AD',
+      'VC',
+    ]);
+    expect(activitiesDigest(rows)).toEqual({ awaiting: 1, graded: 5, average: 7.8 });
+  });
+
+  it('detects subjects changed since the last visit (nothing on a first visit)', () => {
+    const before = subjectSignatures(F);
+    expect(changedSince(null, before).size).toBe(0);
+    const after = structuredClone(F);
+    after.years[0].semesters[1].subjects[2].evaluations[0].result = {
+      status: 'approved',
+      score: 8,
+      label: 'Aprobado (8.00)',
+    };
+    expect([...changedSince(before, subjectSignatures(after))]).toEqual(['PLN']);
   });
 });
