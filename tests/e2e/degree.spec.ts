@@ -23,7 +23,30 @@ test.describe('Degree (/degree)', () => {
     const activities = page.getByRole('region', { name: 'Academic activities' });
     await expect(activities.getByText(/Term 2 · 2026/)).toBeVisible();
     await expect(activities.getByRole('listitem')).toHaveCount(6);
-    await expect(activities.getByText('Awaiting grading')).toBeVisible();
+    await expect(activities.locator('.academic-activities__result--pendingReview')).toContainText(
+      'Awaiting grading'
+    );
+    // Full subject names, most urgent first (§16 A1/A3).
+    await expect(activities.getByRole('listitem').first()).toContainText(
+      'Procesamiento de Lenguaje Natural (NLP)'
+    );
+  });
+
+  test('keeps what the visitor expanded when the live data arrives', async ({ page }) => {
+    // Regression: swapping a Suspense fallback for the live tree remounted it and reset
+    // every <details>. Open Year 2 while "Syncing…" is still shown, then wait for "Live".
+    await page.goto('/degree');
+    await page.getByText('Year 2', { exact: true }).click();
+    await expect(page.getByRole('status')).toHaveText(/^Live from UBP/);
+    await expect(page.locator('#subject-gpa')).toBeVisible();
+  });
+
+  test('expand all / collapse all controls the whole plan', async ({ page }) => {
+    const gpa = page.locator('#subject-gpa');
+    await page.getByRole('button', { name: 'Expand all' }).click();
+    await expect(gpa).toBeVisible();
+    await page.getByRole('button', { name: 'Collapse all' }).click();
+    await expect(gpa).toBeHidden();
   });
 
   test('"Next up" links reveal the subject even inside a collapsed semester', async ({ page }) => {
@@ -34,7 +57,7 @@ test.describe('Degree (/degree)', () => {
 
     await page
       .getByRole('region', { name: /Year 1 of 2/ })
-      .getByRole('link', { name: 'PLN' })
+      .getByRole('link', { name: /Procesamiento de Lenguaje Natural.* PLN/ })
       .click();
     await expect(page).toHaveURL(/#subject-pln$/);
     await expect(pln).toBeVisible();

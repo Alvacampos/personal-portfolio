@@ -125,3 +125,78 @@ export const STATUS_ORDER: DegreeSubjectStatus[] = [
   'regularityPending',
   'blocked',
 ];
+
+// ── Terms (§16 C1 / B4) ─────────────────────────────────────────────────────
+
+/** Argentine academic terms: 01 = March–July, 02 = August–December (0-based months). */
+const TERM_MONTHS: Record<number, [number, number]> = { 1: [2, 6], 2: [7, 11] };
+
+/** "02/2026" → { year: 2026, fromMonth: 7, toMonth: 11 } (0-based), or null. */
+export function termRange(period: string | null | undefined) {
+  if (!period) return null;
+  const { term, year } = parsePeriod(period);
+  const months = TERM_MONTHS[term];
+  return months && Number.isFinite(year)
+    ? { year, fromMonth: months[0], toMonth: months[1] }
+    : null;
+}
+
+/** Term N semesters after `entry` ("01/2026" + 2 → "01/2027"), assuming one semester per term. */
+export function addTerms(entry: string, n: number): string {
+  const { term, year } = parsePeriod(entry);
+  const index = year * 2 + (term - 1) + n;
+  return `${String((index % 2) + 1).padStart(2, '0')}/${Math.floor(index / 2)}`;
+}
+
+/** The term a semester was taken, or — if not started — its planned term from the entry term. */
+export function semesterTerm(
+  progress: DegreeProgressData,
+  semester: DegreeSemester
+): { period: string; planned: boolean } | null {
+  if (semester.period) return { period: semester.period, planned: false };
+  if (!progress.plan.entryPeriod) return null;
+  return { period: addTerms(progress.plan.entryPeriod, semester.semester - 1), planned: true };
+}
+
+/** Planned completion = end of the last semester's (actual or planned) term. */
+export function plannedCompletion(progress: DegreeProgressData) {
+  const last = progress.years.at(-1)?.semesters.at(-1);
+  const term = last ? semesterTerm(progress, last) : null;
+  const range = term ? termRange(term.period) : null;
+  return range ? { year: range.year, month: range.toMonth } : null;
+}
+
+// ── Evaluations (§16 A2 / A3 / A5) ──────────────────────────────────────────
+
+/** "Ev. Parcial N° 1" → { id: 'DEGREE_EVAL_PARTIAL', number: 1 }; anything else → raw name. */
+export function evaluationLabel(name: string): { id: string; number: number } | null {
+  const m = /parcial\D*(\d+)/i.exec(name);
+  return m ? { id: 'DEGREE_EVAL_PARTIAL', number: Number(m[1]) } : null;
+}
+
+/** Most actionable first: ungraded → subject still needs its final → already passed. */
+export function activityUrgency({ subject, evaluation }: ActivityRow): number {
+  if (evaluation.result.status === 'pendingReview' || evaluation.result.status === 'pending')
+    return 0;
+  if (subject.status !== 'approved') return 1;
+  return 2;
+}
+
+export function sortActivities(rows: ActivityRow[]): ActivityRow[] {
+  return rows
+    .map((row, i) => ({ row, i }))
+    .sort((a, b) => activityUrgency(a.row) - activityUrgency(b.row) || a.i - b.i)
+    .map(({ row }) => row);
+}
+
+export function activitiesDigest(rows: ActivityRow[]) {
+  const scores = rows
+    .filter((r) => r.evaluation.result.status === 'approved' && r.evaluation.result.score !== null)
+    .map((r) => r.evaluation.result.score as number);
+  return {
+    awaiting: rows.filter((r) => activityUrgency(r) === 0).length,
+    graded: rows.filter((r) => r.evaluation.result.status !== 'pending' && activityUrgency(r) !== 0)
+      .length,
+    average: scores.length ? round1(scores.reduce((a, b) => a + b, 0) / scores.length) : null,
+  };
+}

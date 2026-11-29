@@ -7,6 +7,7 @@ import {
   currentYear,
   type DegreeSyncState,
   nextUp,
+  plannedCompletion,
   STATUS_ORDER,
   subjectAnchor,
 } from '~/utils/degree';
@@ -44,8 +45,9 @@ function SubjectLinks({ subjects }: { subjects: DegreeSubject[] }) {
               ·
             </span>
           )}
-          <a href={`#${subjectAnchor(s.code)}`} className={getClasses('code-link')} title={s.name}>
-            {s.code}
+          {/* Full name first, code as a tag (§16 E1). */}
+          <a href={`#${subjectAnchor(s.code)}`} className={getClasses('subject-link')}>
+            <span lang="es">{s.name}</span> <span className={getClasses('code')}>{s.code}</span>
           </a>
         </Fragment>
       ))}
@@ -62,6 +64,7 @@ export default function DegreeSummary({
   const { summary } = progress;
   const year = currentYear(progress);
   const { finals, inReview } = nextUp(progress);
+  const completion = year === null ? null : plannedCompletion(progress);
 
   return (
     <section className={getClasses()} aria-labelledby={`${BLOCK}-headline`}>
@@ -89,6 +92,28 @@ export default function DegreeSummary({
               <FormattedMessage
                 id="DEGREE_AVERAGE"
                 values={{ average: formatNumber(summary.average, { maximumFractionDigits: 2 }) }}
+              />
+            </span>
+            <span aria-hidden="true" className={getClasses('sep')}>
+              ·
+            </span>
+          </>
+        )}
+        {completion && (
+          <>
+            <span className={getClasses('completion')}>
+              <FormattedMessage
+                id="DEGREE_PLANNED_COMPLETION"
+                values={{
+                  date: (
+                    <FormattedDate
+                      value={Date.UTC(completion.year, completion.month, 15)}
+                      month="short"
+                      year="numeric"
+                      timeZone="UTC"
+                    />
+                  ),
+                }}
               />
             </span>
             <span aria-hidden="true" className={getClasses('sep')}>
@@ -135,15 +160,28 @@ export default function DegreeSummary({
         )}
       >
         {progress.years.flatMap((y) =>
-          y.semesters.map((sem) => (
-            <span key={sem.semester} className={getClasses('strip-group')}>
-              {sem.subjects.map((s) => (
-                <span
-                  key={s.code}
-                  className={`${getClasses('cell')} ${getClasses('cell', statusModifier(s.status))}`}
-                  title={`${s.code} · ${s.name}`}
-                />
-              ))}
+          y.semesters.map((sem, i) => (
+            // Labelled groups (S1 · S2 · S3) with a wider gap between years (§16 B3).
+            <span
+              key={sem.semester}
+              className={
+                i === 0 && y.year > 1
+                  ? `${getClasses('strip-group')} ${getClasses('strip-group', 'new-year')}`
+                  : getClasses('strip-group')
+              }
+            >
+              <span className={getClasses('strip-cells')}>
+                {sem.subjects.map((s) => (
+                  <span
+                    key={s.code}
+                    className={`${getClasses('cell')} ${getClasses('cell', statusModifier(s.status))}`}
+                    title={`${s.code} · ${s.name}`}
+                  />
+                ))}
+              </span>
+              <span className={getClasses('strip-label')}>
+                <FormattedMessage id="DEGREE_SEMESTER_SHORT" values={{ semester: sem.semester }} />
+              </span>
             </span>
           ))
         )}

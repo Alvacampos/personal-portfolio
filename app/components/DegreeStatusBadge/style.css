@@ -7,6 +7,8 @@
   --degree-regular: #58a6ff;
   --degree-review: #d29922;
   --degree-blocked: #6e7681;
+  /* Text on a filled --degree-approved pill (final grades). */
+  --degree-on-approved: #0a241b;
 }
 
 [data-theme='light'] {
@@ -14,6 +16,7 @@
   --degree-regular: #0969da;
   --degree-review: #9a6700;
   --degree-blocked: #8c959f;
+  --degree-on-approved: #ffffff;
 }
 
 .degree-status {

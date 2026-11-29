@@ -25,6 +25,8 @@ const subject = (code: string, semester: string, status: string, name = code) =>
     status
   ] as string,
   duration: 'Semestral',
+  // Not-started subjects echo the current term — must not date their semester.
+  coursePeriod: status === 'NPC' ? '202602' : semester === '1' ? '202601' : '202602',
   encryptedId: `enc-${code}`,
 });
 
@@ -40,7 +42,7 @@ const raw = {
     subject('VC', '2', 'RP'),
     subject('SD', '3', 'NPC'),
   ],
-  curriculum: { averageWithoutDeferrals: 8.5, averageWithDeferrals: 8.25 },
+  curriculum: { averageWithoutDeferrals: 8.5, averageWithDeferrals: 8.25, entryPeriod: '01/2026' },
   examsByCode: {
     AED: [
       { date: '2026-02-01T00:00:00', grade: '2.00', gradeText: 'Desaprobado', approved: false },
@@ -146,6 +148,18 @@ describe('ubp transform', () => {
     );
     expect(parseResultLabel('Para corregir')?.status).toBe('pendingReview');
     expect(parseResultLabel('Desaprobado (3,50)')).toMatchObject({ status: 'failed', score: 3.5 });
+  });
+});
+
+describe('ubp transform terms', () => {
+  it('dates taken semesters from coursePeriod and leaves not-started ones null', () => {
+    const out = transform(raw, { syncedAt: '2026-11-28T00:00:00.000Z' });
+    expect(out.plan.entryPeriod).toBe('01/2026');
+    expect(out.years.flatMap((y) => y.semesters.map((s) => [s.semester, s.period]))).toEqual([
+      [1, '01/2026'],
+      [2, '02/2026'],
+      [3, null],
+    ]);
   });
 });
 

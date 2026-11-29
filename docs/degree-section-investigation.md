@@ -1068,3 +1068,21 @@ UI: <Suspense> shows `cached` + "Syncing with UBP…" → <Await> swaps in live 
 - **Still to learn in production:** the portal's real session timeout. Watch for
   `ubp: session expired after … min` in the UBP Worker's logs. Also whether sessions survive
   Cloudflare egress IP changes; the Durable Object runs in one datacenter, which helps.
+
+### 16.7 Status (2026-11-29, PR #381)
+
+Shipped: A1–A5 (full names, "Partial 1", urgency order with muted-colour dimming, aligned columns
+with the closing date on a second line, digest line), E1 (full names in "Finals to take"), B3
+(S1 · S2 · S3 labels + year divider), B4 (planned completion), C1 (real term per semester,
+"planned · …" from `entryPeriod` for not-started ones; `coursePeriod` of not-started subjects
+echoes the current term, so it's ignored), C2 (final grade pill), C3 (evaluation chips), C4 (mini
+progress bars), C6 (Expand all / Collapse all), E2 (focus on deep link). Mobile: summary facts
+stack one per line; activity rows are two lines.
+
+Dropped: B2 ("synced 3 h ago"), superseded by the live status line (§17).
+
+Deferred, waiting on the owner's §16.6 decisions or a probe: B1 exam dates, D1 changes feed,
+C5 prerequisites, D3 grading scale; D2 / D4 / D5 later.
+
+Found by the a11y spec: `opacity` dimming failed WCAG AA in light mode (2.4–2.7:1). Use muted
+colours instead.

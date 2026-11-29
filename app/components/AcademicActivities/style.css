@@ -9,10 +9,22 @@
   }
 
   &__lead,
-  &__empty {
+  &__empty,
+  &__digest {
     margin: 0;
     font-size: var(--font-14);
     color: var(--fg-muted);
+  }
+
+  &__digest {
+    font-family: 'Monaspace Neon', ui-monospace, 'SF Mono', monospace;
+    font-size: var(--font-12);
+  }
+
+  &__sep {
+    margin: 0 var(--space-8);
+    color: var(--accent);
+    font-weight: var(--weight-700);
   }
 
   &__list {
@@ -24,11 +36,11 @@
     border-radius: var(--border-8);
   }
 
-  /* Phones: code + evaluation on line one, "result → status" on line two. */
+  /* Phones: subject (+ code) on line one; "Partial 1 · result → status" on line two. */
   &__row {
     display: grid;
-    grid-template-columns: 3.5rem 1fr;
-    gap: var(--space-4) var(--space-8);
+    grid-template-columns: auto 1fr;
+    gap: var(--space-4) var(--space-12);
     align-items: baseline;
     padding: var(--space-12);
 
@@ -37,26 +49,55 @@
     }
   }
 
-  &__code {
-    font-family: 'Monaspace Neon', ui-monospace, 'SF Mono', monospace;
-    font-size: var(--font-12);
-    font-weight: var(--weight-700);
-    color: var(--accent);
-    text-decoration: none;
+  /* Already-passed subjects: history, not action (§16 A3). Dimmed with the muted text
+   * colour (WCAG AA) rather than opacity, which failed contrast in light mode. */
+  &__row--done .academic-activities__subject-name {
+    color: var(--fg-muted);
+    font-weight: normal;
+  }
 
-    &:hover,
-    &:focus-visible {
+  &__row--done .academic-activities__code,
+  &__row--done .academic-activities__evaluation {
+    border-color: transparent;
+  }
+
+  &__subject {
+    grid-column: 1 / -1;
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-4) var(--space-8);
+    text-decoration: none;
+    color: var(--fg-base);
+
+    &:hover .academic-activities__subject-name,
+    &:focus-visible .academic-activities__subject-name {
       text-decoration: underline;
+      color: var(--accent);
     }
   }
 
-  &__name {
+  &__subject-name {
     font-size: var(--font-14);
-    color: var(--fg-base);
+    font-weight: var(--weight-700);
+    line-height: 1.4;
+  }
+
+  &__code {
+    font-family: 'Monaspace Neon', ui-monospace, 'SF Mono', monospace;
+    font-size: var(--font-12);
+    color: var(--fg-muted);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--border-default);
+    border-radius: var(--border-4);
+  }
+
+  &__evaluation {
+    font-size: var(--font-12);
+    color: var(--fg-muted);
   }
 
   &__outcome {
-    grid-column: 2;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -68,6 +109,7 @@
     font-size: var(--font-12);
     font-weight: var(--weight-700);
     color: var(--fg-base);
+    white-space: nowrap;
   }
 
   &__result--approved {
@@ -95,14 +137,29 @@
   }
 }
 
-/* Tablet+: a single aligned row — code · evaluation · result · → subject status. */
+/* Tablet+: one sentence-like row — subject · evaluation · result → status, no dead gap. */
 @media screen and (min-width: $bp-md) {
   .academic-activities__row {
-    grid-template-columns: 4rem minmax(0, 1fr) minmax(8rem, auto) minmax(12rem, auto);
+    /* Fixed tracks keep every row aligned (each row is its own grid). */
+    grid-template-columns: minmax(0, 1fr) 5rem 9.5rem 12.5rem;
     align-items: center;
+    gap: var(--space-12);
+  }
+
+  .academic-activities__subject {
+    grid-column: auto;
   }
 
   .academic-activities__outcome {
     display: contents;
+  }
+
+  /* "closes Dec 15" drops under "Awaiting grading" so the result fits its track. */
+  .academic-activities__closes {
+    display: block;
+  }
+
+  .academic-activities__closes-sep {
+    display: none;
   }
 }

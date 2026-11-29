@@ -1,7 +1,7 @@
-import { Suspense } from 'react';
+import { useEffect, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
 import type { LoaderFunctionArgs, MetaFunction } from 'react-router';
-import { Await, data, Link, useLoaderData } from 'react-router';
+import { data, Link, useLoaderData } from 'react-router';
 
 import AcademicActivities from '~/components/AcademicActivities';
 import DegreeSummary from '~/components/DegreeSummary';
@@ -71,7 +71,7 @@ async function fetchLive(ubp: Fetcher | undefined): Promise<LiveView> {
 }
 
 // Live on every render (§17): paint immediately from the last copy in KV, stream the fresh
-// UBP data in. The UBP Worker's Durable Object holds the session and coalesces bursts, so a
+// UBP data in (resolved client-side by useLiveResult). The UBP Worker's Durable Object holds the session and coalesces bursts, so a
 // visitor can't make this log into UBP more than once per expired session.
 export async function loader({ context }: LoaderFunctionArgs) {
   const { env } = getCloudflare(context);
@@ -126,8 +126,32 @@ function DegreeBody({
   );
 }
 
+/**
+ * Resolves the streamed live read into state. Deliberately NOT <Suspense>/<Await>: swapping the
+ * fallback for the resolved tree remounts it, which reset whatever the visitor had expanded or
+ * collapsed the moment "Live" arrived. One render tree, updated in place, keeps that state.
+ */
+function useLiveResult(live: Promise<LiveView>): LiveView | null {
+  const [result, setResult] = useState<LiveView | null>(null);
+  useEffect(() => {
+    let active = true;
+    live.then(
+      (r) => active && setResult(r),
+      () => active && setResult({ sync: 'error', progress: null, fetchedAt: null })
+    );
+    return () => {
+      active = false;
+    };
+  }, [live]);
+  return result;
+}
+
 export default function Degree() {
   const { cached, live } = useLoaderData<typeof loader>();
+  const result = useLiveResult(live);
+  // Fresh data wins; if UBP couldn't be read, keep showing the last copy we have.
+  const progress = result?.progress ?? cached;
+  const fetchedAt = result?.progress ? result.fetchedAt : (cached?.syncedAt ?? null);
 
   return (
     <div className={getClasses()}>
@@ -135,13 +159,13 @@ export default function Degree() {
         <h1 className={getClasses('title')}>
           <FormattedMessage id="DEGREE_TITLE" />
         </h1>
-        {cached && (
+        {progress && (
           <p className={getClasses('lead')}>
             <FormattedMessage
               id="DEGREE_LEAD"
               values={{
-                plan: <span lang="es">{cached.plan.name}</span>,
-                modality: <span lang="es">{cached.plan.modality ?? ''}</span>,
+                plan: <span lang="es">{progress.plan.name}</span>,
+                modality: <span lang="es">{progress.plan.modality ?? ''}</span>,
               }}
             />
           </p>
@@ -151,18 +175,7 @@ export default function Degree() {
         </Link>
       </header>
 
-      <Suspense fallback={<DegreeBody progress={cached} sync="syncing" />}>
-        <Await resolve={live} errorElement={<DegreeBody progress={cached} sync="error" />}>
-          {(result) => (
-            <DegreeBody
-              // Fresh data wins; if UBP couldn't be read, fall back to the last copy we have.
-              progress={result.progress ?? cached}
-              sync={result.sync}
-              fetchedAt={result.progress ? result.fetchedAt : (cached?.syncedAt ?? null)}
-            />
-          )}
-        </Await>
-      </Suspense>
+      <DegreeBody progress={progress} sync={result?.sync ?? 'syncing'} fetchedAt={fetchedAt} />
     </div>
   );
 }

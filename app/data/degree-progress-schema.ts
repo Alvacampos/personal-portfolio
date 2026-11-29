@@ -7,6 +7,8 @@ import { z } from 'zod';
 // transform() output through this schema.
 
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD');
+/** Academic term "TT/YYYY" (01 = Mar–Jul, 02 = Aug–Dec). */
+const period = z.string().regex(/^\d{2}\/\d{4}$/, 'Expected TT/YYYY');
 
 export const SUBJECT_STATUSES = [
   'approved',
@@ -63,6 +65,8 @@ export const DegreeProgressSchema = z.object({
     code: z.string().nullable(),
     semesters: z.number().int().positive(),
     monthsPerSemester: z.number().int().positive(),
+    // Added after v1 shipped: nullish so snapshots written before still parse.
+    entryPeriod: period.nullish().default(null),
   }),
   summary: z.object({
     total: count,
@@ -79,7 +83,11 @@ export const DegreeProgressSchema = z.object({
       z.object({
         year: z.number().int().positive(),
         semesters: z.array(
-          z.object({ semester: z.number().int().positive(), subjects: z.array(subject).min(1) })
+          z.object({
+            semester: z.number().int().positive(),
+            period: period.nullish().default(null),
+            subjects: z.array(subject).min(1),
+          })
         ),
       })
     )

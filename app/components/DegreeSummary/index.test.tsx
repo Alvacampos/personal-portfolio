@@ -16,9 +16,24 @@ describe('DegreeSummary', () => {
 
   it('links each pending final into the tree', () => {
     renderWithProviders(<DegreeSummary progress={F} />);
-    expect(screen.getByRole('link', { name: 'AA' })).toHaveAttribute('href', '#subject-aa');
-    expect(screen.getByRole('link', { name: 'TDVM' })).toHaveAttribute('href', '#subject-tdvm');
-    expect(screen.getByRole('link', { name: 'PLN' })).toHaveAttribute('href', '#subject-pln');
+    expect(
+      screen.getByRole('link', { name: 'Aprendizaje Automático (Machine Learning) AA' })
+    ).toHaveAttribute('href', '#subject-aa');
+    expect(screen.getByRole('link', { name: /Técnicas de Diseño.* TDVM/ })).toHaveAttribute(
+      'href',
+      '#subject-tdvm'
+    );
+    expect(screen.getByRole('link', { name: /Procesamiento.* PLN/ })).toHaveAttribute(
+      'href',
+      '#subject-pln'
+    );
+  });
+
+  it('labels the strip by semester and shows the planned completion', () => {
+    renderWithProviders(<DegreeSummary progress={F} />);
+    expect(['S1', 'S2', 'S3'].map((l) => screen.getByText(l))).toHaveLength(3);
+    // Entry 01/2026 + 3 semesters → last term 01/2027 (Mar–Jul) → Jul 2027.
+    expect(screen.getByText('Planned completion Jul 2027')).toBeInTheDocument();
   });
 
   it('exposes the cell strip as one labelled image', () => {

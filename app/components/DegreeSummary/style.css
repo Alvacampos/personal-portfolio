@@ -15,11 +15,12 @@
     color: var(--fg-base);
   }
 
+  /* Phones: one fact per line, no dangling "·" separators. */
   &__meta {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-8);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-4);
     margin: 0;
     font-family: 'Monaspace Neon', ui-monospace, 'SF Mono', monospace;
     font-size: var(--font-14);
@@ -60,6 +61,10 @@
     font-weight: var(--weight-700);
   }
 
+  &__meta > &__sep {
+    display: none;
+  }
+
   /* Cell gap + radius mirror TenureHeatmap (3px / 2px); 16px cells on phones, the heatmap's
    * 22px from $bp-md up. */
   &__strip {
@@ -70,7 +75,26 @@
 
   &__strip-group {
     display: inline-flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  /* First semester of a later year: extra space marks the year boundary. */
+  &__strip-group--new-year {
+    margin-left: var(--space-12);
+    padding-left: var(--space-12);
+    border-left: 1px dashed var(--border-default);
+  }
+
+  &__strip-cells {
+    display: inline-flex;
     gap: 3px;
+  }
+
+  &__strip-label {
+    font-family: 'Monaspace Neon', ui-monospace, 'SF Mono', monospace;
+    font-size: var(--font-12);
+    color: var(--fg-muted);
   }
 
   &__cell {
@@ -128,9 +152,7 @@
     color: var(--fg-muted);
   }
 
-  &__code-link {
-    font-family: 'Monaspace Neon', ui-monospace, 'SF Mono', monospace;
-    font-weight: var(--weight-700);
+  &__subject-link {
     color: var(--accent);
     text-decoration: none;
     padding: 0 var(--space-4);
@@ -144,6 +166,19 @@
     }
   }
 
+  &__code {
+    font-family: 'Monaspace Neon', ui-monospace, 'SF Mono', monospace;
+    font-size: var(--font-12);
+    color: var(--fg-muted);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--border-default);
+    border-radius: var(--border-4);
+  }
+
+  &__completion {
+    color: var(--fg-base);
+  }
+
   & .degree-summary__next-row .degree-summary__sep {
     margin: 0 var(--space-4);
   }
@@ -152,6 +187,16 @@
 @media screen and (min-width: $bp-md) {
   .degree-summary {
     padding: var(--space-20);
+
+    &__meta {
+      flex-flow: row wrap;
+      align-items: center;
+      gap: var(--space-8);
+    }
+
+    &__meta > &__sep {
+      display: inline;
+    }
 
     &__headline {
       font-size: var(--font-20);

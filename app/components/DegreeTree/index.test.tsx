@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { renderWithProviders, screen, within } from '~/../test/test-utils';
+import { fireEvent, renderWithProviders, screen, within } from '~/../test/test-utils';
 import { DEGREE_PROGRESS_FIXTURE as F } from '~/data/degree-progress-fixture';
 
 import DegreeTree from './index';
@@ -47,5 +47,28 @@ describe('DegreeTree', () => {
     expect(
       within(document.getElementById('subject-aa')!).queryByText(/^Final \d/)
     ).not.toBeInTheDocument();
+  });
+
+  it('dates each semester: real term when taken, planned term otherwise', () => {
+    renderWithProviders(<DegreeTree progress={F} />);
+    expect(screen.getByText('Mar – Jul 2026')).toBeInTheDocument();
+    expect(screen.getByText('Aug – Dec 2026')).toBeInTheDocument();
+    expect(screen.getByText('planned · Mar – Jul 2027')).toBeInTheDocument();
+  });
+
+  it('shows evaluations as chips and the final grade as a pill', () => {
+    renderWithProviders(<DegreeTree progress={F} />);
+    const bd = within(document.getElementById('subject-bd')!);
+    expect(bd.getByRole('list', { name: 'Evaluations' })).toHaveTextContent('Partial 1✓ 9/10');
+    expect(bd.getByText('Final 8/10')).toHaveClass('degree-tree__grade');
+  });
+
+  it('expands and collapses everything', () => {
+    renderWithProviders(<DegreeTree progress={F} />);
+    const all = () => [...document.querySelectorAll('details')].map((d) => d.open);
+    fireEvent.click(screen.getByRole('button', { name: 'Expand all' }));
+    expect(all().every(Boolean)).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
+    expect(all().some(Boolean)).toBe(false);
   });
 });

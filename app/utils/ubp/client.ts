@@ -186,12 +186,16 @@ export type RawSubject = {
   statusText: string;
   duration: string; // "Semestral"
   rowNumber?: number;
+  /** Course term, e.g. "202602". Echoes the current term for not-started subjects. */
+  coursePeriod?: string | null;
   encryptedId: string;
 };
 
 export type RawCurriculum = {
   averageWithoutDeferrals: number | null;
   averageWithDeferrals: number | null;
+  /** Entry term, e.g. "01/2026". */
+  entryPeriod?: string | null;
 };
 
 export type RawExam = { date: string; grade: string; gradeText: string; approved: boolean };
