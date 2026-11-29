@@ -1,73 +1,73 @@
 {
-  "fetchTime": "2026-09-27T20:42:10.931Z",
+  "fetchTime": "2026-11-29T13:45:16.147Z",
   "requestedUrl": "https://gonzalo-alvarez-campos-cv.com/",
   "finalUrl": "https://gonzalo-alvarez-campos-cv.com/",
-  "lighthouseVersion": "13.4.1",
-  "commit": "5594b49",
+  "lighthouseVersion": "13.6.0",
+  "commit": "ad61181",
   "categories": {
-    "performance": 0.87,
+    "performance": 0.81,
     "accessibility": 1,
     "best-practices": 1,
     "seo": 1
   },
   "metrics": {
     "fcp": {
-      "displayValue": "3.0 s",
-      "numericValue": 2966.132,
-      "score": 0.51
+      "displayValue": "1.0 s",
+      "numericValue": 1044.885,
+      "score": 1
     },
     "lcp": {
-      "displayValue": "3.3 s",
-      "numericValue": 3300.4219999999996,
-      "score": 0.69
+      "displayValue": "1.0 s",
+      "numericValue": 1044.885,
+      "score": 1
     },
     "si": {
-      "displayValue": "3.0 s",
-      "numericValue": 2966.132,
-      "score": 0.94
+      "displayValue": "1.9 s",
+      "numericValue": 1873.297509674931,
+      "score": 1
     },
     "tbt": {
-      "displayValue": "0 ms",
-      "numericValue": 0,
-      "score": 1
+      "displayValue": "800 ms",
+      "numericValue": 803.5000000000002,
+      "score": 0.36
     },
     "cls": {
       "displayValue": "0",
-      "numericValue": 0.0001990404033765582,
+      "numericValue": 0,
       "score": 1
     },
     "tti": {
-      "displayValue": "3.3 s",
-      "numericValue": 3300.4219999999996,
-      "score": 0.94
+      "displayValue": "2.7 s",
+      "numericValue": 2743.4820000000004,
+      "score": 0.97
     },
-    "ttfb": 334
+    "ttfb": 297
   },
   "failingAudits": [
     {
-      "id": "first-contentful-paint",
-      "title": "First Contentful Paint",
-      "score": 0.51
+      "id": "total-blocking-time",
+      "title": "Total Blocking Time",
+      "score": 0.36
     },
     {
-      "id": "largest-contentful-paint",
-      "title": "Largest Contentful Paint",
-      "score": 0.69
-    },
-    {
-      "id": "speed-index",
-      "title": "Speed Index",
-      "score": 0.94
+      "id": "max-potential-fid",
+      "title": "Max Potential First Input Delay",
+      "score": 0.3
     },
     {
       "id": "interactive",
       "title": "Time to Interactive",
-      "score": 0.94
+      "score": 0.97
+    },
+    {
+      "id": "mainthread-work-breakdown",
+      "title": "Minimize main-thread work",
+      "score": 0
     },
     {
       "id": "unused-javascript",
       "title": "Reduce unused JavaScript",
-      "score": 0
+      "score": 0.5
     },
     {
       "id": "cache-insight",
@@ -87,7 +87,7 @@
     {
       "id": "render-blocking-insight",
       "title": "Render-blocking requests",
-      "score": 0
+      "score": 0.5
     }
   ]
 }
