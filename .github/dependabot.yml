@@ -69,6 +69,12 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@eslint/js"
         update-types: ["version-update:semver-major"]
+      # TypeScript 7 (native compiler) blocked by typescript-eslint, whose
+      # peer range is ">=4.8.4 <6.1.0" as of 8.74 (2026-11-29). #283 failed
+      # every CI job (lint, typecheck, build). Revisit when typescript-eslint
+      # accepts typescript@7.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
       # react-dom@19.3.0 adds ~8.8 kB gzipped to the entry.client chunk
       # over 19.2.7 (measured 2026-09-17: 58.12 kB -> 66.94 kB, blowing
       # the 62 kB size-limit budget on its own). Unclear yet whether
