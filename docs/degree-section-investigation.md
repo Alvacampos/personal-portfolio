@@ -1,8 +1,7 @@
 # Degree section — investigation (UBP API)
 
-Status: **built (2026-11-29, branch `feat/degree-section`) — see §15 for what shipped and how it
-deviates from the plan.** §14 holds the decisions + review that drove it; §13 the working API
-flow. Earlier sections are history where they conflict. Started 2026-11-28
+Status: **live on render (2026-11-29, branch `feat/degree-live`) — see §17.** §15 describes the
+first (cron) release it replaces; §16 holds pinned UI/UX improvements. Started 2026-11-28
 
 Decisions so far:
 
@@ -913,3 +912,159 @@ All of §14.6 is implemented in one PR. Deviations from the plan, and why:
 
 Verified: a real cron run in `wrangler dev -c wrangler.ubp-sync.jsonc --test-scheduled`
 (login → KV write → sign-out); sync Worker bundle 17.6 KiB with no `node_modules` code; `fetch` → 404. The first **production** cron log line still has to confirm S8 (Cloudflare egress IP).
+
+## 16. Improvement investigation (2026-11-29, after first release)
+
+Owner feedback: likes the design. **Requested:** Academic activities must show the **full subject
+name**, not just the code. Asked for other visual / functional improvements. Reviewed against the
+shipped page (desktop dark, synthetic fixture) and the data UBP actually returns.
+
+### 16.1 New data found (read-only probe, 2026-11-29)
+
+| Source                                                       | Status                            | What it gives us                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------ | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/examcalendar/calendar` (no body)                  | ✅ 200, 95 rows                   | Final-exam calendar for the career: `examDate`, `examHour`, `dateFrom`/`dateUntil` (enrollment window; `0001-01-01` = none), `subjectName`, `examDivision`, campus (`instituteName`/address/lat/long), **`examProfessor` (a person — never publish)**. The same exam is listed per campus (23 campuses, 6–12 rows per subject, ≤ 6 distinct dates per subject). All rows match plan subjects. |
+| `POST /api/career/prerequisites`                             | ⚠️ 400 — needs `activityTypeCode` | Portal sends `{ careerId: career.careerId, activityTypeCode: <select value> }` (requisites to _take a course_ vs _sit a final_). Response is per-subject (`hasPrerequisites`…). One more probe to capture the codes and shape.                                                                                                                                                                |
+| `career/subjects` → `coursePeriod`                           | ✅ already fetched, dropped       | `"202601"` / `"202602"` = term + year of the course → real semester dates instead of "6 months".                                                                                                                                                                                                                                                                                              |
+| `career/curriculum` → `entryPeriod`, `enrollmentsActivities` | ✅ already fetched, dropped       | Entry term (`01/2026`); course + finals enrollment windows (`Exámenes finales: Noviembre/2025 → Febrero/2027`).                                                                                                                                                                                                                                                                               |
+| `acadactivities/gradingScale {id}`                           | not captured                      | Passing mark → "4/10 to pass" context for visitors (§14.3 D3).                                                                                                                                                                                                                                                                                                                                |
+
+### 16.2 Academic activities (requested)
+
+- **A1 — Full subject name as the row title** (`lang="es"`), with the code as a small muted mono
+  tag after it. The name links to the subject in the tree. Mobile: name on line 1, then
+  `Partial 1 · ✓ 7/10 → Final pending` on line 2.
+- **A2 — Normalize the evaluation label.** Every row says "Ev. Parcial N° 1". Derive a short
+  localized label from `kind` + number (`Partial 1` / `Parcial 1`), keeping the raw UBP text as a
+  tooltip. Removes the most repeated, least informative column.
+- **A3 — Sort by urgency, dim history.** Awaiting grading / pending first, then evaluations whose
+  subject still has the final pending, then subjects already passed (rendered dimmed: they're
+  history, not action).
+- **A4 — Fix the dead gap on desktop.** The 960 px row has ~400 px of empty space between the
+  evaluation and its result. New grid: `name 1fr · evaluation auto · result 7rem · status 12rem`,
+  so each row reads as a sentence.
+- **A5 — One-line digest** above the list: "1 awaiting grading · 5 graded · avg 7.8".
+
+### 16.3 Summary card
+
+- **B1 — Next final dates (new data, high value).** For each `regular` subject:
+  "Final pending: Aprendizaje Automático — next dates Dec 3 · Dec 10". From the exam calendar,
+  deduplicated across campuses, future dates only, max 2–3. Framed as _available dates_ (the
+  institution's public calendar), not as "Gonzalo will sit on…". Whitelist `examDate`/`examHour`
+  only; never professor or campus (campus would reveal the student's city).
+- **B2 — Relative sync time:** "Synced 3 h ago" (computed in the loader so SSR and hydration
+  agree), absolute date in the tooltip.
+- **B3 — Label the cell strip:** `S1 · S2 · S3` under the groups, plus a thin divider between
+  years. Today the groups are unlabeled; visitors can't tell what the gaps mean.
+- **B4 — Planned completion:** "Started Mar 2026 · planned completion Jul 2027", from
+  `entryPeriod` + `plan.semesters`. Wording must say _planned_.
+- **E1 — Next-up links show names:** "Finals to take: Aprendizaje Automático · Técnicas de
+  Diseño…" (codes as tags), consistent with A1.
+
+### 16.4 Study plan tree
+
+- **C1 — Real term per semester:** replace "6 months" (identical on every row, zero information)
+  with "Mar – Jul 2026" (from `coursePeriod`; terms: 01 = Mar–Jul, 02 = Aug–Dec). Not-started
+  semesters show "planned".
+- **C2 — Final grade ≠ partial grade, visually.** Both are green mono text today ("Final 8/10" vs
+  "✓ 9/10"), which reintroduces §12.4. The final becomes a filled pill badge; partials stay small
+  and muted.
+- **C3 — Evaluations as inline chips** on the subject row (`Partial 1 ✓ 7/10`) instead of an
+  indented sub-row. That roughly halves the tree height, and the Activities list already gives
+  the detailed view.
+- **C4 — Mini progress bar** per year / semester header next to `9/12 passed`.
+- **C5 — Prerequisites for not-started subjects** (new data): "Needs: Aprendizaje Automático,
+  Visión por Computadora" under each Year 2 subject, and "Unlocks: …" on the Year 1 ones. Turns
+  the blocked year from noise into a plan. Depends on the §16.1 probe.
+- **C6 — Expand all / collapse all** control on the Study plan heading.
+- **E2 — Keyboard focus on deep links:** after a "Next up" jump, move focus to the subject
+  (`tabindex="-1"`) so keyboard and screen-reader users land there too, not just the scroll.
+
+### 16.5 Functional
+
+- **D1 — "Recent changes" feed (high value for the owner).** On each sync, diff against the
+  previous snapshot and append events to KV (cap ~20): "Dec 3 · Aprendizaje Automático — final
+  passed 9/10", "Nov 30 · PLN — Partial 1 graded 8/10". Rendered as a short list under the
+  summary. Answers "what changed since I last looked?" in one glance. Uses only data that is
+  already public on the page.
+- **D2 — Owner email on change** (optional): the sync Worker sends the D1 diff via the Resend
+  API with plain `fetch` (no npm dependency). Needs `RESEND_API_KEY` as a second secret on the
+  sync Worker, and the owner's opt-in.
+- **D3 — Grading scale context:** fetch `gradingScale`, show "pass ≥ X/10" in the legend.
+- **D4 — Progress-over-time sparkline** (passed count per sync) from the D1 history. Later.
+- **D5 — Dynamic OG card** with the live progress strip. Later; the Worker can't render PNGs
+  cheaply (would need an SVG→PNG step or a prerendered asset).
+
+### 16.6 Proposed order
+
+| Phase | Items                                                          | New data?                                   | Effort |
+| ----- | -------------------------------------------------------------- | ------------------------------------------- | ------ |
+| 1     | A1–A5, E1, B2, B3, C1, C2, C3, E2                              | only `coursePeriod` (already fetched)       | S–M    |
+| 2     | B1 (exam dates), D1 (changes feed), C5 (prerequisites), D3, B4 | calendar, prerequisites probe, gradingScale | M      |
+| 3     | D2 (email), D4, C4, C6, D5                                     | —                                           | S–L    |
+
+Decisions for the owner: (1) show next final **dates** publicly (recommended: yes, framed as the
+institution's calendar)? (2) public "Recent changes" feed vs owner-only (recommended: public — it
+only repeats what the page already shows)? (3) want D2 email notifications?
+
+## 17. Live on render (2026-11-29) — replaces the 12 h cron
+
+**Owner requirement:** "open Degree and see the most recent data possible — no schedule, no
+manual update", the way a student sees fresh data when pressing reload in the portal.
+
+### 17.1 Why not fetch from the visitor's browser (rejected)
+
+The owner proposed keeping the UBP token in the visitor's `localStorage` and calling UBP from the
+browser. Not possible, and unsafe:
+
+- **CORS + cookie:** `services.ubp.edu.ar` only allows `Origin: https://miubp3.ubp.edu.ar`, and the
+  session depends on the HttpOnly `miUBP` cookie that only UBP's domain can set.
+- **The "token" is the session.** `sessionKey` is the HMAC secret every request is signed with.
+  Together with the cookie it equals being logged in as the student (DNI, address, payments,
+  enrollments) until it expires. Shipping it to every visitor of a public CV would hand them the
+  live student session, even though the password stays private.
+
+Also checked (2026-11-29): **UBP has no public API.** No Swagger or help pages, and no `api.` or
+`developers.` subdomains; every unknown path returns the generic 400.
+
+### 17.2 Architecture
+
+```text
+GET /degree ─► site Worker loader
+                 ├─ cached = KV ubp:degree-progress:v1 (instant first paint)
+                 └─ live   = env.UBP_SYNC.fetch('/live')  ──(service binding, private)──►
+                                 UBP Worker ─► Durable Object "DegreeLive" (single instance)
+                                   ├─ < 10 s since last read?  → return it (floor + coalescing)
+                                   ├─ resume stored session (sessionKey + miUBP cookie, DO storage only)
+                                   │    → subjects + curriculum + activities (parallel, ~2 s)
+                                   │    → exams only for subjects whose status changed
+                                   ├─ 401/403 → log "session expired after N min (idle M)" → login once → retry
+                                   ├─ password rejected → pause 24 h (lockout guard), serve last copy
+                                   └─ success → private storage + KV mirror (on change / ≤ every 10 min)
+UI: <Suspense> shows `cached` + "Syncing with UBP…" → <Await> swaps in live data:
+    "Live from UBP · checked <time>" | "Couldn't reach UBP · showing data from <time>" | paused | saved copy
+```
+
+- **Secrets:** password and session exist only in the UBP Worker. The session lives in the
+  Durable Object's private storage, never in KV (KV is shared with the site Worker) and never in
+  the browser.
+- **Load on UBP:** at most one fetch per 10 s regardless of traffic, and logins only when UBP
+  expires the session. A cold read with login measured **6.5 s**; a resumed session **2.2 s**;
+  within the floor **instant**.
+- **No cron:** `triggers.crons: []` removes the old 12 h schedule; the data only refreshes when
+  someone views the page.
+- **Cache headers:** `/degree` is `private, no-store` (a live view must never be edge-cached).
+- **Dev / E2E:** `UBP_SYNC` is a stub returning the synthetic fixture after 300 ms, so tests
+  exercise the same Syncing → Live swap.
+
+### 17.3 Verified (2026-11-29)
+
+- Unit: `live.test.ts` (9 cases) covers session reuse, re-login on expiry with lifetime log,
+  coalescing, the 10 s floor, the exam cache, the 24 h pause, the fallback, the KV quota, and that
+  the session never leaves private storage.
+- Real two-Worker run (`wrangler dev` sync + site, real login): cold 6.45 s (one login) → floor
+  0.00 s → after 11 s 2.16 s on the **resumed session (no new login)** → site streamed "Syncing" →
+  "Live from UBP".
+- **Still to learn in production:** the portal's real session timeout. Watch for
+  `ubp: session expired after … min` in the UBP Worker's logs. Also whether sessions survive
+  Cloudflare egress IP changes; the Durable Object runs in one datacenter, which helps.

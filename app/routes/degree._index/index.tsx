@@ -1,12 +1,13 @@
+import { Suspense } from 'react';
 import { FormattedMessage } from 'react-intl';
 import type { LoaderFunctionArgs, MetaFunction } from 'react-router';
-import { data, Link, useLoaderData } from 'react-router';
+import { Await, data, Link, useLoaderData } from 'react-router';
 
 import AcademicActivities from '~/components/AcademicActivities';
 import DegreeSummary from '~/components/DegreeSummary';
 import DegreeTree from '~/components/DegreeTree';
-import { parseDegreeProgress } from '~/data/degree-progress-schema';
-import { isStale } from '~/utils/degree';
+import { type DegreeProgressData, parseDegreeProgress } from '~/data/degree-progress-schema';
+import type { DegreeSyncState } from '~/utils/degree';
 import { getCloudflare } from '~/utils/load-context';
 import { mergeRouteMeta } from '~/utils/meta';
 import { passLoaderHeaders } from '~/utils/route-headers';
@@ -30,41 +31,103 @@ export const meta: MetaFunction<typeof loader> = (args) =>
   mergeRouteMeta(args, {
     title: 'Degree progress — Gonzalo Alvarez Campos',
     description:
-      'Live progress of my B.S. in Artificial Intelligence at Universidad Blas Pascal: study plan, grades and current evaluations, synced from the student portal.',
+      'Live progress of my B.S. in Artificial Intelligence at Universidad Blas Pascal: study plan, grades and current evaluations, straight from the student portal.',
     ogImage: 'education',
   });
 
 const BLOCK = 'degree-route';
 const getClasses = getClassMaker(BLOCK);
 
-// Read-only: the snapshot is written by the separate sync Worker (workers/ubp-sync.ts).
-// Nothing a visitor sends can trigger a UBP login (§14.2 S7).
+/** Hard ceiling for one live read (a re-login is ~5 s); past it, the cached copy stays. */
+const LIVE_TIMEOUT_MS = 12_000;
+
+type LiveView = {
+  sync: DegreeSyncState;
+  progress: DegreeProgressData | null;
+  fetchedAt: string | null;
+};
+
+/** Ask the UBP Worker (service binding → Durable Object → UBP) for live data. Never throws. */
+async function fetchLive(ubp: Fetcher | undefined): Promise<LiveView> {
+  if (!ubp) return { sync: 'disabled', progress: null, fetchedAt: null };
+  try {
+    const res = await ubp.fetch('https://ubp-sync.internal/live', {
+      signal: AbortSignal.timeout(LIVE_TIMEOUT_MS),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const body = (await res.json()) as { status?: string; progress?: unknown; fetchedAt?: string };
+    const status = ['live', 'error', 'blocked', 'disabled'].includes(body.status ?? '')
+      ? (body.status as DegreeSyncState)
+      : 'error';
+    return {
+      sync: status,
+      progress: parseDegreeProgress(body.progress ?? null),
+      fetchedAt: body.fetchedAt ?? null,
+    };
+  } catch (err) {
+    console.error(`degree: live read failed — ${(err as Error).message}`);
+    return { sync: 'error', progress: null, fetchedAt: null };
+  }
+}
+
+// Live on every render (§17): paint immediately from the last copy in KV, stream the fresh
+// UBP data in. The UBP Worker's Durable Object holds the session and coalesces bursts, so a
+// visitor can't make this log into UBP more than once per expired session.
 export async function loader({ context }: LoaderFunctionArgs) {
   const { env } = getCloudflare(context);
-  let snapshot: unknown = null;
+  let cached: DegreeProgressData | null = null;
   try {
-    snapshot = await readDegreeSnapshot(env.RATELIMIT_KV);
+    cached = parseDegreeProgress(await readDegreeSnapshot(env.RATELIMIT_KV));
   } catch (err) {
     console.error(`degree: KV read failed — ${(err as Error).message}`);
   }
-  const progress = parseDegreeProgress(snapshot);
   return data(
-    // `stale` uses the server clock here so render stays deterministic across SSR/hydration.
-    { progress, stale: progress ? isStale(progress.syncedAt, Date.now()) : false },
-    {
-      headers: {
-        // Short TTL: the cron refreshes twice a day; HTML is privatized by the Worker anyway.
-        'Cache-Control': 'public, max-age=300, s-maxage=3600',
-        Vary: 'Accept-Language, Cookie',
-      },
-    }
+    { cached, live: fetchLive(env.UBP_SYNC) },
+    // Fresh per request — never cache a live view at the edge or in the browser.
+    { headers: { 'Cache-Control': 'private, no-store', Vary: 'Accept-Language, Cookie' } }
   );
 }
 
 export { passLoaderHeaders as headers };
 
+function DegreeBody({
+  progress,
+  sync,
+  fetchedAt = null,
+}: {
+  progress: DegreeProgressData | null;
+  sync: DegreeSyncState;
+  fetchedAt?: string | null;
+}) {
+  if (!progress) {
+    const syncing = sync === 'syncing';
+    return (
+      <section
+        className={`${getClasses('empty')} ${getClasses('empty', syncing ? 'syncing' : 'error')}`}
+        aria-labelledby={`${BLOCK}-empty-title`}
+        aria-live="polite"
+      >
+        <h2 id={`${BLOCK}-empty-title`} className={getClasses('empty-title')}>
+          <span className={getClasses('empty-dot')} aria-hidden="true" />
+          <FormattedMessage id={syncing ? 'DEGREE_EMPTY_TITLE' : 'DEGREE_EMPTY_ERROR_TITLE'} />
+        </h2>
+        <p className={getClasses('empty-body')}>
+          <FormattedMessage id={syncing ? 'DEGREE_EMPTY_BODY' : 'DEGREE_EMPTY_ERROR_BODY'} />
+        </p>
+      </section>
+    );
+  }
+  return (
+    <>
+      <DegreeSummary progress={progress} sync={sync} fetchedAt={fetchedAt} />
+      <AcademicActivities progress={progress} />
+      <DegreeTree progress={progress} />
+    </>
+  );
+}
+
 export default function Degree() {
-  const { progress, stale } = useLoaderData<typeof loader>();
+  const { cached, live } = useLoaderData<typeof loader>();
 
   return (
     <div className={getClasses()}>
@@ -72,13 +135,13 @@ export default function Degree() {
         <h1 className={getClasses('title')}>
           <FormattedMessage id="DEGREE_TITLE" />
         </h1>
-        {progress && (
+        {cached && (
           <p className={getClasses('lead')}>
             <FormattedMessage
               id="DEGREE_LEAD"
               values={{
-                plan: <span lang="es">{progress.plan.name}</span>,
-                modality: <span lang="es">{progress.plan.modality ?? ''}</span>,
+                plan: <span lang="es">{cached.plan.name}</span>,
+                modality: <span lang="es">{cached.plan.modality ?? ''}</span>,
               }}
             />
           </p>
@@ -88,23 +151,18 @@ export default function Degree() {
         </Link>
       </header>
 
-      {progress ? (
-        <>
-          <DegreeSummary progress={progress} stale={stale} />
-          <AcademicActivities progress={progress} />
-          <DegreeTree progress={progress} />
-        </>
-      ) : (
-        <section className={getClasses('empty')} aria-labelledby={`${BLOCK}-empty-title`}>
-          <h2 id={`${BLOCK}-empty-title`} className={getClasses('empty-title')}>
-            <span className={getClasses('empty-dot')} aria-hidden="true" />
-            <FormattedMessage id="DEGREE_EMPTY_TITLE" />
-          </h2>
-          <p className={getClasses('empty-body')}>
-            <FormattedMessage id="DEGREE_EMPTY_BODY" />
-          </p>
-        </section>
-      )}
+      <Suspense fallback={<DegreeBody progress={cached} sync="syncing" />}>
+        <Await resolve={live} errorElement={<DegreeBody progress={cached} sync="error" />}>
+          {(result) => (
+            <DegreeBody
+              // Fresh data wins; if UBP couldn't be read, fall back to the last copy we have.
+              progress={result.progress ?? cached}
+              sync={result.sync}
+              fetchedAt={result.progress ? result.fetchedAt : (cached?.syncedAt ?? null)}
+            />
+          )}
+        </Await>
+      </Suspense>
     </div>
   );
 }

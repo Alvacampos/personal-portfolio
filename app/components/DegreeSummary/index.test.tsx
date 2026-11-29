@@ -30,11 +30,15 @@ describe('DegreeSummary', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows the stale hint only when asked', () => {
-    const { rerender } = renderWithProviders(<DegreeSummary progress={F} />);
-    expect(screen.queryByText(/may be out of date/)).not.toBeInTheDocument();
-    rerender(<DegreeSummary progress={F} stale />);
-    expect(screen.getByText(/may be out of date/)).toBeInTheDocument();
+  it('states where the data came from', () => {
+    const { rerender } = renderWithProviders(
+      <DegreeSummary progress={F} sync="live" fetchedAt="2026-11-29T15:30:00.000Z" />
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(/^Live from UBP · checked Nov 29, 2026/);
+    rerender(<DegreeSummary progress={F} sync="syncing" />);
+    expect(screen.getByRole('status')).toHaveTextContent(/^Syncing with UBP… · showing data from/);
+    rerender(<DegreeSummary progress={F} sync="error" />);
+    expect(screen.getByRole('status')).toHaveTextContent(/^Couldn't reach UBP/);
   });
 
   it('switches to the completed sentence once everything is passed', () => {

@@ -3,7 +3,13 @@ import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
 
 import DegreeStatusBadge, { statusModifier } from '~/components/DegreeStatusBadge';
 import type { DegreeProgressData, DegreeSubject } from '~/data/degree-progress-schema';
-import { currentYear, nextUp, STATUS_ORDER, subjectAnchor } from '~/utils/degree';
+import {
+  currentYear,
+  type DegreeSyncState,
+  nextUp,
+  STATUS_ORDER,
+  subjectAnchor,
+} from '~/utils/degree';
 import { getClassMaker } from '~/utils/utils';
 
 const BLOCK = 'degree-summary';
@@ -14,8 +20,18 @@ export const DEGREE_TIME_ZONE = 'America/Argentina/Cordoba';
 
 type DegreeSummaryProps = {
   progress: DegreeProgressData;
-  /** Computed in the loader (server clock) so render stays pure. */
-  stale?: boolean;
+  /** Where the data came from — see DegreeSyncState. */
+  sync?: DegreeSyncState;
+  /** ISO time the shown data was read from UBP (defaults to the snapshot's syncedAt). */
+  fetchedAt?: string | null;
+};
+
+const SYNC_MESSAGE: Record<DegreeSyncState, string> = {
+  syncing: 'DEGREE_SYNC_SYNCING',
+  live: 'DEGREE_SYNC_LIVE',
+  error: 'DEGREE_SYNC_ERROR',
+  blocked: 'DEGREE_SYNC_BLOCKED',
+  disabled: 'DEGREE_SYNC_DISABLED',
 };
 
 function SubjectLinks({ subjects }: { subjects: DegreeSubject[] }) {
@@ -37,7 +53,11 @@ function SubjectLinks({ subjects }: { subjects: DegreeSubject[] }) {
   );
 }
 
-export default function DegreeSummary({ progress, stale = false }: DegreeSummaryProps) {
+export default function DegreeSummary({
+  progress,
+  sync = 'live',
+  fetchedAt = null,
+}: DegreeSummaryProps) {
   const { formatMessage, formatNumber } = useIntl();
   const { summary } = progress;
   const year = currentYear(progress);
@@ -76,31 +96,26 @@ export default function DegreeSummary({ progress, stale = false }: DegreeSummary
             </span>
           </>
         )}
+        {/* Live status; polite live region so the Syncing → Live swap is announced. */}
         <span
-          className={
-            stale
-              ? `${getClasses('synced')} ${getClasses('synced', 'stale')}`
-              : getClasses('synced')
-          }
+          className={`${getClasses('synced')} ${getClasses('synced', sync)}`}
+          role="status"
+          aria-live="polite"
         >
+          {sync === 'syncing' && <span className={getClasses('pulse')} aria-hidden="true" />}
           <FormattedMessage
-            id="DEGREE_SYNCED"
+            id={SYNC_MESSAGE[sync]}
             values={{
               date: (
                 <FormattedDate
-                  value={progress.syncedAt}
+                  value={fetchedAt ?? progress.syncedAt}
                   dateStyle="medium"
+                  timeStyle="short"
                   timeZone={DEGREE_TIME_ZONE}
                 />
               ),
             }}
           />
-          {stale && (
-            <>
-              {' '}
-              (<FormattedMessage id="DEGREE_STALE" />)
-            </>
-          )}
         </span>
       </p>
 

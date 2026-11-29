@@ -14,7 +14,9 @@ type Story = StoryObj<typeof DegreeSummary>;
 
 export const MidDegree: Story = { args: { progress: F } };
 
-export const Stale: Story = { args: { progress: F, stale: true } };
+export const Syncing: Story = { args: { progress: F, sync: 'syncing' } };
+
+export const UbpUnreachable: Story = { args: { progress: F, sync: 'error' } };
 
 export const AllPassed: Story = {
   args: {

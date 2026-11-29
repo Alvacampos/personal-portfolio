@@ -11,9 +11,13 @@ import type {
 
 export type DegreeSemester = DegreeProgressData['years'][number]['semesters'][number];
 
-/** Days after which the snapshot is considered stale (cron runs every 12 h). */
-export const STALE_AFTER_DAYS = 3;
-const DAY_MS = 24 * 60 * 60 * 1000;
+/**
+ * Where the shown data came from (§17): `syncing` = painted from the last copy while the live
+ * read is in flight; `live` = straight from UBP; `error` / `blocked` / `disabled` = the live
+ * read failed, login is paused after a failure, or the Worker isn't configured — showing the
+ * last copy.
+ */
+export type DegreeSyncState = 'syncing' | 'live' | 'error' | 'blocked' | 'disabled';
 
 export const allSubjects = (p: DegreeProgressData): DegreeSubject[] =>
   p.years.flatMap((y) => y.semesters.flatMap((s) => s.subjects));
@@ -93,13 +97,6 @@ export function parsePeriod(period: string) {
   const [term, year] = period.split('/').map(Number);
   return { term, year };
 }
-
-export function snapshotAgeDays(syncedAt: string, now: number): number {
-  return Math.max(0, Math.floor((now - Date.parse(syncedAt)) / DAY_MS));
-}
-
-export const isStale = (syncedAt: string, now: number) =>
-  snapshotAgeDays(syncedAt, now) > STALE_AFTER_DAYS;
 
 /** Stable DOM id so "Next up" links can deep-link into the tree. */
 export const subjectAnchor = (code: string) => `subject-${code.toLowerCase()}`;

@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-// /degree reads the UBP snapshot from KV. Under `npm run dev` (the Playwright webServer) the
-// stub KV serves the SYNTHETIC fixture (app/data/degree-progress-fixture.ts), so these
+// /degree paints from KV and streams live data from the UBP Worker. Under `npm run dev` (the
+// Playwright webServer) both are stubs serving the SYNTHETIC fixture
+// (app/data/degree-progress-fixture.ts), so these
 // assertions pin fixture values, never real grades.
 test.describe('Degree (/degree)', () => {
   test.beforeEach(async ({ page }) => {
@@ -14,7 +15,8 @@ test.describe('Degree (/degree)', () => {
       page.getByText('Year 1 of 2 · 9 of 19 subjects passed · 2 finals to take')
     ).toBeVisible();
     await expect(page.getByText('Average 7.9/10')).toBeVisible();
-    await expect(page.getByText(/^Synced /)).toBeVisible();
+    // Live-on-render: the dev stub answers like the UBP Worker → status flips to "Live".
+    await expect(page.getByRole('status')).toHaveText(/^Live from UBP · checked /);
   });
 
   test('lists the current term activities', async ({ page }) => {

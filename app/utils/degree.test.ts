@@ -7,7 +7,6 @@ import {
   currentActivities,
   currentYear,
   isSemesterOpenByDefault,
-  isStale,
   nextUp,
   parsePeriod,
   semesterStats,
@@ -84,12 +83,6 @@ describe('degree view-model', () => {
     expect(period).toBe('02/2026');
     expect(rows).toHaveLength(6);
     expect(parsePeriod('02/2026')).toEqual({ term: 2, year: 2026 });
-  });
-
-  it('flags snapshots older than three days as stale', () => {
-    const synced = Date.parse(F.syncedAt);
-    expect(isStale(F.syncedAt, synced + 3 * 86_400_000)).toBe(false);
-    expect(isStale(F.syncedAt, synced + 4 * 86_400_000)).toBe(true);
   });
 
   it('builds stable anchors for deep links', () => {

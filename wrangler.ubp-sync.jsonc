@@ -1,12 +1,12 @@
 {
-  // Dedicated UBP degree-sync Worker — holds the UBP_USER / UBP_PASSWORD secrets so the public
+  // Dedicated UBP degree Worker (live on render via the DegreeLive Durable Object) — holds the UBP_USER / UBP_PASSWORD secrets so the public
   // site Worker (wrangler.jsonc) never does. See workers/ubp-sync.ts and
   // docs/degree-section-investigation.md §14.2 (S1).
   //
   //   npx wrangler deploy -c wrangler.ubp-sync.jsonc
   //   npx wrangler secret put UBP_USER -c wrangler.ubp-sync.jsonc
   //   npx wrangler secret put UBP_PASSWORD -c wrangler.ubp-sync.jsonc
-  //   npx wrangler dev -c wrangler.ubp-sync.jsonc --test-scheduled   (+ curl /__scheduled)
+  //   npx wrangler dev -c wrangler.ubp-sync.jsonc   (+ curl localhost:8787/live)
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "gonzalo-alvarez-campos-cv-ubp-sync",
   "main": "./workers/ubp-sync.ts",
@@ -15,10 +15,15 @@
   // No HTTP surface: the only way in is the Cron Trigger.
   "workers_dev": false,
   "preview_urls": false,
-  // Twice a day: grades change weekly at most; fewer logins = smaller footprint (§14.2 S6).
+  // Live-on-render (§17): no schedule. `crons: []` explicitly removes the old 12 h trigger.
   "triggers": {
-    "crons": ["17 */12 * * *"],
+    "crons": [],
   },
+  // One instance holds the UBP session privately + coalesces concurrent page views.
+  "durable_objects": {
+    "bindings": [{ "name": "DEGREE_LIVE", "class_name": "DegreeLive" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DegreeLive"] }],
   "observability": {
     "enabled": true,
   },

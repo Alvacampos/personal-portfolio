@@ -69,10 +69,26 @@ function messageText(json: unknown): string {
   }
 }
 
-export function createUbpClient() {
-  let sessionKey: string | null = null;
+/**
+ * A resumable portal session: what the browser keeps between reloads (the signing key in
+ * localStorage + the HttpOnly `miUBP` cookie). SECRET — equivalent to being logged in as the
+ * student. Only ever persisted in the sync Worker's Durable Object storage.
+ */
+export type UbpSession = {
+  sessionKey: string;
+  cookies: Record<string, string>;
+  createdAt: number;
+};
+
+/** The portal answers a dead/unknown session with 401/403 ("No se encontró una sesión activa"). */
+export const isSessionExpired = (err: unknown) =>
+  err instanceof UbpError && (err.status === 401 || err.status === 403);
+
+export function createUbpClient(resume?: UbpSession) {
+  let sessionKey: string | null = resume?.sessionKey ?? null;
   let bearer: string | null = null;
-  const cookies = new Map<string, string>();
+  const cookies = new Map<string, string>(Object.entries(resume?.cookies ?? {}));
+  let createdAt = resume?.createdAt ?? 0;
 
   async function request<T>(
     step: string,
@@ -133,6 +149,11 @@ export function createUbpClient() {
       );
       if (!authUser?.sessionKey) throw new UbpError('complete', 200, 'response has no sessionKey');
       sessionKey = authUser.sessionKey;
+      createdAt = Date.now();
+    },
+    /** Snapshot of the live session so it can be resumed on the next request (no re-login). */
+    exportSession(): UbpSession | null {
+      return sessionKey ? { sessionKey, cookies: Object.fromEntries(cookies), createdAt } : null;
     },
     async signOut() {
       if (!sessionKey) return;
