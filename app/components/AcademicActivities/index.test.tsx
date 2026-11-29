@@ -17,7 +17,7 @@ describe('AcademicActivities', () => {
         .closest('li')!
     );
     expect(aa.getByRole('link')).toHaveAttribute('href', '#subject-aa');
-    expect(aa.getByTitle('Ev. Parcial N° 1')).toHaveTextContent('Partial 1');
+    expect(aa.getByTitle('Ev. Parcial N° 1')).toHaveTextContent('Midterm exam 1');
     expect(aa.getByText('7/10')).toBeInTheDocument();
     expect(aa.getByText('Final pending')).toBeInTheDocument();
   });

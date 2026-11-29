@@ -59,7 +59,7 @@ describe('DegreeTree', () => {
   it('shows evaluations as chips and the final grade as a pill', () => {
     renderWithProviders(<DegreeTree progress={F} />);
     const bd = within(document.getElementById('subject-bd')!);
-    expect(bd.getByRole('list', { name: 'Evaluations' })).toHaveTextContent('Partial 1✓ 9/10');
+    expect(bd.getByRole('list', { name: 'Evaluations' })).toHaveTextContent('Midterm exam 1✓ 9/10');
     expect(bd.getByText('Final 8/10')).toHaveClass('degree-tree__grade');
   });
 
