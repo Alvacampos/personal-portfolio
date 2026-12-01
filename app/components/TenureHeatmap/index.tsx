@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useState } from 'react';
 import { useIntl } from 'react-intl';
 
 import type { SkillHeatmapData } from '~/utils/utils';
@@ -13,13 +13,8 @@ const getClasses = getClassMaker(BLOCK);
 
 const DEFAULT_VISIBLE = 18;
 
-// Desktop breakpoint shared with the route stylesheet ($bp-lg = 1024px).
-// Above this width the layout transposes (skills become columns, years
-// become rows) and we expand the rendered set to all rows. Below it,
-// 30 skill columns + the 200px nav rail can't fit without horizontal
-// overflow, so we keep the mobile orientation (skills down the left,
-// years across the top) which scales gracefully on narrow screens.
-const DESKTOP_QUERY = '(min-width: 1024px)';
+// Phones/tablets show the top DEFAULT_VISIBLE skills until "Show more"; at $bp-lg (1024px)
+// the grid transposes (skills become columns) and CSS shows every row. See style.css.
 
 // Five-step intensity scale matching GitHub's contribution graph.
 // 0 → no activity, 4 → full year. Anything in between is interpolated
@@ -44,39 +39,28 @@ type Props = {
 function TenureHeatmapImpl({ data }: Props) {
   const { formatMessage } = useIntl();
   const [showAll, setShowAll] = useState(false);
-  // Desktop expands the rendered set to all skills (columns are
-  // fluid-sized, no vertical pressure to clip) and the toggle goes
-  // away. Lazy-initialized from matchMedia so the very first render
-  // already knows the viewport — avoids a one-frame flash where a
-  // desktop user sees the mobile-clipped 18 skills + toggle before
-  // the effect hydrates the desktop value. The component is lazy-
-  // loaded behind Suspense, so by the time it mounts we're always
-  // in the browser; SSR returns false here and that's fine because
-  // the entire component never renders server-side.
-  const [isDesktop, setIsDesktop] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia(DESKTOP_QUERY).matches
-  );
-  useEffect(() => {
-    const mql = window.matchMedia(DESKTOP_QUERY);
-    const onChange = (event: MediaQueryListEvent) => setIsDesktop(event.matches);
-    mql.addEventListener('change', onChange);
-    return () => mql.removeEventListener('change', onChange);
-  }, []);
 
+  // Every row is always rendered; on phones/tablets CSS hides rows past DEFAULT_VISIBLE
+  // until "Show more" (`--collapsed` + `__row--extra`), and on desktop ($bp-lg) CSS shows
+  // them all and hides the toggle. Previously a matchMedia-initialized `isDesktop` state
+  // picked the row count in JS — but React 19 server-renders this lazy component too, so
+  // the server (no window → 18 rows) and a desktop browser (36 rows) disagreed and React
+  // threw away the SSR'd heatmap on every desktop visit (hydration mismatch).
   const { years, rows } = data;
-  const expanded = isDesktop || showAll;
-  const visibleRows =
-    !expanded && rows.length > DEFAULT_VISIBLE ? rows.slice(0, DEFAULT_VISIBLE) : rows;
-  const canToggle = !isDesktop && rows.length > DEFAULT_VISIBLE;
+  const canToggle = rows.length > DEFAULT_VISIBLE;
 
   return (
-    <div className={getClasses()}>
+    <div
+      className={
+        canToggle && !showAll ? `${getClasses()} ${getClasses('', 'collapsed')}` : getClasses()
+      }
+    >
       <div
         className={getClasses('grid')}
         style={
           {
             '--years-count': years.length,
-            '--skills-count': visibleRows.length,
+            '--skills-count': rows.length,
           } as React.CSSProperties
         }
         role="table"
@@ -103,10 +87,14 @@ function TenureHeatmapImpl({ data }: Props) {
           ))}
         </div>
 
-        {visibleRows.map((row, skillIdx) => (
+        {rows.map((row, skillIdx) => (
           <div
             key={row.skill}
-            className={getClasses('row')}
+            className={
+              skillIdx >= DEFAULT_VISIBLE
+                ? `${getClasses('row')} ${getClasses('row', 'extra')}`
+                : getClasses('row')
+            }
             role="row"
             /* --skill-idx pins this row's skill label and cells to a
              * specific grid column on desktop (where rows use
