@@ -369,6 +369,23 @@ test.describe('Admin calendar view (/admin/calendar/:yyyyMm)', () => {
     await expect(page).toHaveURL('/admin/calendar/2026-08');
   });
 
+  test('keyboard focus stays on "next month" across month changes', async ({ page }) => {
+    // Regression guard for RouteAnnouncer: in-content controls that change the path must
+    // keep focus (it only moves focus to <main> for navigation from outside the content).
+    await page.goto('/admin/calendar/2026-08');
+    const next = page.getByRole('button', { name: /next month/i });
+    // Retry the first press until hydration has attached the handler (an Enter on the
+    // server-rendered button before hydration does nothing).
+    await expect(async () => {
+      await next.focus();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL('/admin/calendar/2026-09', { timeout: 1_000 });
+    }).toPass();
+    await expect(next).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL('/admin/calendar/2026-10');
+  });
+
   test('prev/next navigation clears a selected day rather than leaving it stale', async ({
     page,
   }) => {

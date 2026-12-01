@@ -1,10 +1,11 @@
 import { act, render } from '@testing-library/react';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { StrictMode } from 'react';
+import { createMemoryRouter, Link, RouterProvider } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import RouteAnnouncer from './index';
 
-function setup() {
+function setup({ strict = false } = {}) {
   const Page = ({ title }: { title: string }) => {
     document.title = title;
     return (
@@ -12,6 +13,8 @@ function setup() {
         <RouteAnnouncer />
         <main id="main-content" tabIndex={-1}>
           {title}
+          {/* An in-content control that changes the path, like calendar prev/next. */}
+          <Link to="/degree">next</Link>
         </main>
       </>
     );
@@ -23,7 +26,8 @@ function setup() {
     ],
     { initialEntries: ['/'] }
   );
-  render(<RouterProvider router={router} />);
+  const tree = <RouterProvider router={router} />;
+  render(strict ? <StrictMode>{tree}</StrictMode> : tree);
   return router;
 }
 
@@ -51,6 +55,26 @@ describe('RouteAnnouncer', () => {
     await act(() => router.navigate('/?lang=es'));
     await act(() => vi.advanceTimersToNextFrame());
     expect(announcer()).toBeEmptyDOMElement();
+    vi.useRealTimers();
+  });
+
+  it('stays silent on the initial load under StrictMode (double-invoked effects)', async () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame'] });
+    setup({ strict: true });
+    await act(() => vi.advanceTimersToNextFrame());
+    expect(announcer()).toBeEmptyDOMElement();
+    vi.useRealTimers();
+  });
+
+  it('keeps focus on an in-content control that triggered the navigation', async () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame'] });
+    const router = setup();
+    const link = document.querySelector('main a') as HTMLAnchorElement;
+    link.focus();
+    await act(() => router.navigate('/degree'));
+    await act(() => vi.advanceTimersToNextFrame());
+    expect(announcer()).toHaveTextContent('Degree progress — Site');
+    expect(document.activeElement?.tagName).toBe('A');
     vi.useRealTimers();
   });
 });

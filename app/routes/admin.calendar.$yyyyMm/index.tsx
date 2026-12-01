@@ -105,8 +105,11 @@ function getDayButtonLabel(
   let label = new Intl.DateTimeFormat(dfLocale?.code ?? 'en-US', { dateStyle: 'full' }).format(
     date
   );
-  if (modifiers.today) label = `Today, ${label}`;
-  if (modifiers.selected) label = `${label}, selected`;
+  // Localized (these were English even in the Spanish admin UI).
+  if (modifiers.today) label = formatMessage({ id: 'ADMIN_CALENDAR_DAY_TODAY' }, { date: label });
+  if (modifiers.selected) {
+    label = formatMessage({ id: 'ADMIN_CALENDAR_DAY_SELECTED' }, { date: label });
+  }
   const tierKey = (['tierHigh', 'tierMid', 'tierLow'] as const).find((key) => modifiers[key]);
   if (tierKey) label += ` — ${formatMessage({ id: TIER_LABEL_IDS[tierKey] })}`;
   return label;
