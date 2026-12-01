@@ -30,7 +30,13 @@
     "gzip": true
   },
   {
-    "name": "total route JS (everything not already named above, public + /admin)",
+    "name": "admin charts chunk (recharts; loaded only by /admin month, year, trip)",
+    "path": "build/client/assets/use-category-isolation-*.js",
+    "limit": "112 KB",
+    "gzip": true
+  },
+  {
+    "name": "total route JS (everything not named above; public routes + light /admin chunks)",
     "path": [
       "build/client/assets/*.js",
       "!build/client/assets/entry.client-*.js",
@@ -39,9 +45,10 @@
       "!build/client/assets/root-*.js",
       "!build/client/assets/Timeline-*.js",
       "!build/client/assets/TenureHeatmap-*.js",
-      "!build/client/assets/TechTree-*.js"
+      "!build/client/assets/TechTree-*.js",
+      "!build/client/assets/use-category-isolation-*.js"
     ],
-    "limit": "176 KB",
+    "limit": "90 KB",
     "gzip": true
   },
   {
