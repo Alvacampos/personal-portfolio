@@ -39,7 +39,7 @@
   },
   "dependencies": {
     "date-fns": "^4.4.0",
-    "isbot": "^5.2.0",
+    "isbot": "^5.2.4",
     "postcss-extend-rule": "^4.0.0",
     "postcss-import": "^17.0.1",
     "postcss-nested": "^7.0.2",
