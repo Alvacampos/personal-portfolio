@@ -19,6 +19,8 @@ const ROUTES = [
   { name: 'projects-index', path: '/projects' },
   { name: 'projects-detail', path: '/projects/avant' },
   { name: 'contact', path: '/contact' },
+  // Error pages render outside the normal layout — keep their landmarks covered.
+  { name: 'not-found', path: '/does-not-exist' },
   // /admin holds the same accessibility bar as the public site
   // (docs/finance-frontend.md §10), not a lower private-tool one.
   { name: 'admin-login', path: '/admin' },

@@ -15,6 +15,7 @@ import {
 
 import NavBar from '~/components/NavBar';
 import PendingBoundary from '~/components/PendingBoundary';
+import RouteAnnouncer from '~/components/RouteAnnouncer';
 import { type Locale, messagesFor, pickLocale } from '~/intl';
 import styles from '~/styles/style.css?url';
 import { isAdminPath } from '~/utils/is-admin-path';
@@ -219,7 +220,9 @@ export default function App() {
   return (
     <IntlProvider messages={messagesFor(locale)} locale={locale} defaultLocale="en">
       {!isAdmin && <NavBar />}
-      <main id="main-content">
+      <RouteAnnouncer />
+      {/* tabIndex -1: the skip link and RouteAnnouncer move keyboard focus here. */}
+      <main id="main-content" tabIndex={-1}>
         <PendingBoundary>
           <Outlet />
         </PendingBoundary>
@@ -246,14 +249,19 @@ export function ErrorBoundary() {
   const title = isNotFound ? m.ERROR_NOT_FOUND_TITLE : m.ERROR_GENERIC_TITLE;
   const body = isNotFound ? m.ERROR_NOT_FOUND_BODY : m.ERROR_GENERIC_BODY;
 
+  // Same <main id="main-content"> landmark as normal pages: without it the
+  // skip link pointed at nothing and the page had no main region (axe:
+  // skip-link, landmark-one-main, region).
   return (
-    <div className="error-boundary">
-      <p className="error-boundary__code">{status}</p>
-      <h1 className="error-boundary__title">{title}</h1>
-      <p className="error-boundary__body">{body}</p>
-      <a className="error-boundary__action" href="/">
-        <span aria-hidden="true">←</span> {m.BACK_TO_HOME}
-      </a>
-    </div>
+    <main id="main-content" tabIndex={-1}>
+      <div className="error-boundary">
+        <p className="error-boundary__code">{status}</p>
+        <h1 className="error-boundary__title">{title}</h1>
+        <p className="error-boundary__body">{body}</p>
+        <a className="error-boundary__action" href="/">
+          <span aria-hidden="true">←</span> {m.BACK_TO_HOME}
+        </a>
+      </div>
+    </main>
   );
 }

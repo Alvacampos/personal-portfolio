@@ -98,7 +98,13 @@ function getDayButtonLabel(
   dfLocale: DateFnsLocale | undefined,
   formatMessage: IntlShape['formatMessage']
 ): string {
-  let label = format(date, 'PPPP', { locale: dfLocale });
+  // `Intl` "full" date ("Saturday, August 1, 2026" / "sábado, 1 de agosto de 2026"), not
+  // date-fns `PPPP` ("August 1st"): the visible day number must appear verbatim in the
+  // accessible name (WCAG 2.5.3 label-in-name; axe `label-content-name-mismatch`), so voice
+  // control users can say "click 1".
+  let label = new Intl.DateTimeFormat(dfLocale?.code ?? 'en-US', { dateStyle: 'full' }).format(
+    date
+  );
   if (modifiers.today) label = `Today, ${label}`;
   if (modifiers.selected) label = `${label}, selected`;
   const tierKey = (['tierHigh', 'tierMid', 'tierLow'] as const).find((key) => modifiers[key]);
