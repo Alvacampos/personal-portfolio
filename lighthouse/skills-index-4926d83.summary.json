@@ -1,9 +1,9 @@
 {
-  "fetchTime": "2026-12-01T21:09:46.284Z",
-  "requestedUrl": "https://gonzalo-alvarez-campos-cv.com/education/degree",
-  "finalUrl": "https://gonzalo-alvarez-campos-cv.com/education/degree",
+  "fetchTime": "2026-12-01T21:48:45.034Z",
+  "requestedUrl": "https://gonzalo-alvarez-campos-cv.com/skills",
+  "finalUrl": "https://gonzalo-alvarez-campos-cv.com/skills",
   "lighthouseVersion": "13.6.0",
-  "commit": "d61768a",
+  "commit": "4926d83",
   "categories": {
     "performance": 1,
     "accessibility": 1,
@@ -12,23 +12,23 @@
   },
   "metrics": {
     "fcp": {
-      "displayValue": "0.9 s",
-      "numericValue": 935.3143,
+      "displayValue": "1.0 s",
+      "numericValue": 973.6324,
       "score": 1
     },
     "lcp": {
-      "displayValue": "0.9 s",
-      "numericValue": 935.3143,
+      "displayValue": "1.0 s",
+      "numericValue": 973.6324,
       "score": 1
     },
     "si": {
-      "displayValue": "0.9 s",
-      "numericValue": 935.3143,
+      "displayValue": "1.1 s",
+      "numericValue": 1072.1301901958186,
       "score": 1
     },
     "tbt": {
-      "displayValue": "10 ms",
-      "numericValue": 5,
+      "displayValue": "0 ms",
+      "numericValue": 0,
       "score": 1
     },
     "cls": {
@@ -37,11 +37,11 @@
       "score": 1
     },
     "tti": {
-      "displayValue": "1.3 s",
-      "numericValue": 1298.3143,
+      "displayValue": "1.0 s",
+      "numericValue": 989.0324,
       "score": 1
     },
-    "ttfb": 58
+    "ttfb": 93
   },
   "failingAudits": [
     {
@@ -67,7 +67,7 @@
     {
       "id": "render-blocking-insight",
       "title": "Render-blocking requests",
-      "score": 0
+      "score": 0.5
     }
   ]
 }

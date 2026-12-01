@@ -1,0 +1,73 @@
+{
+  "fetchTime": "2026-12-01T21:48:37.718Z",
+  "requestedUrl": "https://gonzalo-alvarez-campos-cv.com/",
+  "finalUrl": "https://gonzalo-alvarez-campos-cv.com/",
+  "lighthouseVersion": "13.6.0",
+  "commit": "4926d83",
+  "categories": {
+    "performance": 1,
+    "accessibility": 1,
+    "best-practices": 1,
+    "seo": 1
+  },
+  "metrics": {
+    "fcp": {
+      "displayValue": "0.9 s",
+      "numericValue": 870.0869999999999,
+      "score": 1
+    },
+    "lcp": {
+      "displayValue": "0.9 s",
+      "numericValue": 870.0869999999999,
+      "score": 1
+    },
+    "si": {
+      "displayValue": "1.8 s",
+      "numericValue": 1797.6947147661524,
+      "score": 1
+    },
+    "tbt": {
+      "displayValue": "0 ms",
+      "numericValue": 1,
+      "score": 1
+    },
+    "cls": {
+      "displayValue": "0",
+      "numericValue": 0,
+      "score": 1
+    },
+    "tti": {
+      "displayValue": "1.2 s",
+      "numericValue": 1247.8973999999998,
+      "score": 1
+    },
+    "ttfb": 382
+  },
+  "failingAudits": [
+    {
+      "id": "unused-javascript",
+      "title": "Reduce unused JavaScript",
+      "score": 0.5
+    },
+    {
+      "id": "cache-insight",
+      "title": "Use efficient cache lifetimes",
+      "score": 0.5
+    },
+    {
+      "id": "legacy-javascript-insight",
+      "title": "Legacy JavaScript",
+      "score": 0.5
+    },
+    {
+      "id": "network-dependency-tree-insight",
+      "title": "Network dependency tree",
+      "score": 0
+    },
+    {
+      "id": "render-blocking-insight",
+      "title": "Render-blocking requests",
+      "score": 0.5
+    }
+  ]
+}
