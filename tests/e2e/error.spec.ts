@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test.describe('Root error boundary', () => {
   test('renders a 404 panel for an unknown URL', async ({ page }) => {

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { IntlProvider } from 'react-intl';
 import type { LoaderFunctionArgs, MetaFunction } from 'react-router';
 import {
@@ -168,6 +169,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const locale: Locale = data?.locale ?? 'en';
   const canonical = data?.canonical ?? SITE_URL;
   const cspNonce = useNonce();
+  // Marks <html data-hydrated> once React has hydrated (effects only run client-side, after
+  // hydration). E2E specs wait for it before interacting — clicking a server-rendered
+  // button before its handler is attached was the cause of the flaky admin/skills tests.
+  // Lives in Layout (not App) so error pages get it too.
+  useEffect(() => {
+    document.documentElement.setAttribute('data-hydrated', '');
+  }, []);
   // Skip-link is rendered outside the IntlProvider scope, hence the
   // direct lookup instead of <FormattedMessage>.
   const skipLinkLabel = messagesFor(locale).SKIP_TO_CONTENT;

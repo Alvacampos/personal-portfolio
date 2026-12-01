@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // /degree paints from KV and streams live data from the UBP Worker. Under `npm run dev` (the
 // Playwright webServer) both are stubs serving the SYNTHETIC fixture

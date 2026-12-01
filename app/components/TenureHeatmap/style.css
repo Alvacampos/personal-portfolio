@@ -105,6 +105,12 @@
     margin: 0 var(--space-4);
   }
 
+  /* Collapsed (phones/tablets, before "Show more"): hide rows past the default count. The
+   * rows are rendered on the server too, so server and client HTML match. */
+  &--collapsed &__row--extra {
+    display: none;
+  }
+
   &__toggle {
     align-self: flex-end;
     background: transparent;
@@ -135,6 +141,15 @@
  * because below 1024, 30 skill columns + the 200px nav rail can't fit
  * without horizontal overflow; tablets keep the mobile orientation. */
 @media screen and (min-width: $bp-lg) {
+  /* Desktop: every skill is visible (transposed grid has room) — no collapse, no toggle. */
+  .tenure-heatmap--collapsed .tenure-heatmap__row--extra {
+    display: contents;
+  }
+
+  .tenure-heatmap__toggle {
+    display: none;
+  }
+
   .tenure-heatmap {
     /* The card sized to the data instead of stretching to fill the
      * route's flex column — short skill catalogs no longer leave a

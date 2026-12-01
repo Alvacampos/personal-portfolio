@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+
+import { expect, test } from './fixtures';
 
 // Accessibility gate. One axe pass per route. Fails the build on any
 // `serious` or `critical` violation — `moderate` and `minor` are

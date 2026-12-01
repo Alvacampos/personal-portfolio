@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from '@playwright/test';
+
+import { expect, test } from './fixtures';
 
 // Visual-regression suite. Baselines live next to this spec at
 // tests/e2e/visual.spec.ts-snapshots/<name>-<project>-<platform>.png.
