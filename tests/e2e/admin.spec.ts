@@ -87,6 +87,8 @@ test.describe('Admin month view (/admin/month/:yyyyMm)', () => {
     await page.goto('/admin/month/2026-08');
     await page.getByRole('link', { name: /next month/i }).click();
     await expect(page).toHaveURL('/admin/month/2026-09');
+    // Wait for the rendered month before the next click (the URL can lead the transition).
+    await expect(page.getByRole('heading', { level: 1, name: /September 2026/ })).toBeVisible();
     await page.getByRole('link', { name: /previous month/i }).click();
     await expect(page).toHaveURL('/admin/month/2026-08');
   });
@@ -240,8 +242,13 @@ test.describe('Admin year view (/admin/year/:year)', () => {
     await page.goto('/admin/year/2025');
     await page.getByRole('link', { name: /next year/i }).click();
     await expect(page).toHaveURL('/admin/year/2026');
+    // Navigations run as React transitions: the URL can update while the previous year is
+    // still on screen (first visit lazy-loads the chart chunk). Wait for the page itself,
+    // or "previous year" would be the stale 2025 page's link (→ 2024).
+    await expect(page.getByRole('heading', { level: 1, name: '2026' })).toBeVisible();
     await page.getByRole('link', { name: /previous year/i }).click();
     await expect(page).toHaveURL('/admin/year/2025');
+    await expect(page.getByRole('heading', { level: 1, name: '2025' })).toBeVisible();
   });
 
   test('searching categories narrows the list; clear filters resets search and isolation', async ({
@@ -365,6 +372,8 @@ test.describe('Admin calendar view (/admin/calendar/:yyyyMm)', () => {
     await page.goto('/admin/calendar/2026-08');
     await page.getByRole('button', { name: /next month/i }).click();
     await expect(page).toHaveURL('/admin/calendar/2026-09');
+    // Wait for the rendered month before the next click (the URL can lead the transition).
+    await expect(page.getByRole('status')).toHaveText('September 2026');
     await page.getByRole('button', { name: /previous month/i }).click();
     await expect(page).toHaveURL('/admin/calendar/2026-08');
   });
@@ -382,6 +391,9 @@ test.describe('Admin calendar view (/admin/calendar/:yyyyMm)', () => {
       await expect(page).toHaveURL('/admin/calendar/2026-09', { timeout: 1_000 });
     }).toPass();
     await expect(next).toBeFocused();
+    // Wait for the rendered month, not just the URL (transition can lag the URL — see the
+    // year test): otherwise Enter hits the still-rendered August handler (→ September again).
+    await expect(page.getByRole('status')).toHaveText('September 2026');
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL('/admin/calendar/2026-10');
   });
