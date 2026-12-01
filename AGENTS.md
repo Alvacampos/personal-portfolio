@@ -44,6 +44,8 @@ The site is content-driven: routes load static JSON files from [public/data/](pu
 
 CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs eight parallel jobs on every PR: **Lint**, **Typecheck**, **Unit tests (Vitest)**, **E2E tests (Playwright)** (chromium + mobile as a matrix so each project runs on its own runner), **Storybook build**, **Bundle size** (size-limit against a per-chunk budget in [.size-limit.json](.size-limit.json) — fails the build if a chunk grows past its threshold), **Compat date freshness** (fails if `wrangler.jsonc`'s `compatibility_date` is >365 days old — the safety net against React 19-style "new global not polyfilled at our compat date" incidents), and **Lighthouse gate** (pre-merge performance floor). All jobs share `node_modules` via `actions/cache` keyed on `hashFiles('package-lock.json')`, so each downstream job restores the install in seconds instead of running its own `npm ci`. A deploy workflow ([.github/workflows/deploy.yml](.github/workflows/deploy.yml)) runs on push to `main` and ships `npm run build` + `wrangler deploy` via the `cloudflare/wrangler-action`. A post-merge Lighthouse workflow ([.github/workflows/lighthouse.yml](.github/workflows/lighthouse.yml)) scores the deployed prod URL across five routes and commits the per-route summaries back to `lighthouse/` with `[skip ci]` — see [lighthouse/README.md](lighthouse/README.md) for the full flow. A monthly cron ([.github/workflows/links.yml](.github/workflows/links.yml)) runs lychee across the repo to catch external-link rot; broken links open a GitHub issue instead of failing CI (warn-only). Dependabot ([.github/dependabot.yml](.github/dependabot.yml)) bumps deps weekly in grouped ecosystems, prefixed `chore(deps)`; patch + minor bumps that pass CI are auto-merged by [.github/workflows/dependabot-auto-merge.yml](.github/workflows/dependabot-auto-merge.yml), which relies on branch protection to require all status checks before merging. Blocked major upgrades (ESLint 10, `@cloudflare/workers-types` 5 — see the `ignore` block in `dependabot.yml` for the reason on each) are excluded from update proposals entirely; revisit the reasons when unblocking.
 
+**CI supply chain.** Workflows declare least-privilege `permissions` (`contents: read` for CI and deploy). Third-party actions are pinned to commit SHAs with the version in a comment (Dependabot's `github-actions` ecosystem keeps them current); GitHub's own `actions/*` stay on major tags. The auto-merge workflow only acts on PRs _authored_ by Dependabot. It merges with the `AUTOMERGE_TOKEN` **Dependabot secret** (fine-grained PAT: this repo, Contents + Pull requests read/write) when present, so merged updates trigger CI and deploy on `main`; with plain `GITHUB_TOKEN` they trigger neither. **`--auto` only waits for checks the `main` ruleset requires**: keep the CI jobs listed as required status checks, or auto-merge merges red PRs immediately. Size budgets use `@size-limit/file` (gzip size only, no headless Chrome), and `run-s` comes from `npm-run-all2`.
+
 ---
 
 ## 3. Repository layout
@@ -413,7 +415,7 @@ Review the regenerated PNGs under `tests/e2e/visual.spec.ts-snapshots/` and comm
 
 See [tests/e2e/README.md](tests/e2e/README.md) for the full reference (adding routes, troubleshooting, etc.).
 
-CI runs Playwright inside the official `mcr.microsoft.com/playwright:vX.Y.Z-jammy` container (pinned to the installed `@playwright/test` version) and uploads `playwright-report/` on failure. No `playwright install` step needed — the container ships browsers preinstalled.
+CI runs Playwright inside the official `mcr.microsoft.com/playwright:vX.Y.Z-jammy` container. The version is read from `package-lock.json` by a small `playwright-version` job, so a `@playwright/test` bump can't leave CI on a stale image and uploads `playwright-report/` on failure. No `playwright install` step needed — the container ships browsers preinstalled.
 
 ### When to add a test
 
@@ -518,6 +520,15 @@ When adding a new component, mirror the existing shape:
 5. Use `~/components/icons` for any iconography rather than inlining SVG.
 6. For links, use `<Link to=...>` from `react-router`. If an element should only render as a link under some condition, do the conditional inline rather than reaching for a wrapper component.
 7. For copy, use `react-intl` — never hardcode user-facing strings.
+
+Accessibility baseline (keep it when adding UI):
+
+- `tests/e2e/a11y.spec.ts` gates axe serious/critical findings on every listed route, including the 404 page. Add new routes there.
+- Every page (and the root `ErrorBoundary`) renders inside `<main id="main-content" tabIndex={-1}>`, the skip link's target.
+- [RouteAnnouncer](app/components/RouteAnnouncer/index.tsx) moves focus to `<main>` and announces the page title after client-side navigation. Don't add a second live region for route changes.
+- A global `prefers-reduced-motion` rule in `app/styles/style.css` neutralizes animations and transitions; component-level guards are optional extras.
+- Visible text must appear in the accessible name (WCAG 2.5.3; axe `label-content-name-mismatch`). Avoid `aria-label`s that reword a visible number or label, e.g. "1st" for a visible "1".
+- Screen-reader-only text: the global `.visually-hidden` class.
 
 When adding a new route:
 

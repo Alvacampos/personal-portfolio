@@ -35,4 +35,26 @@ test.describe('Navigation', () => {
       'https://www.linkedin.com/in/gonzaloalvarezcampos/'
     );
   });
+
+  test('client-side navigation moves focus to main and announces the page', async ({ page }) => {
+    await page.goto('/');
+    // Wait for hydration: the theme toggle only gets its handler once React is live.
+    await page.waitForFunction(() => document.documentElement.hasAttribute('data-theme'));
+    await page
+      .getByRole('link', { name: /Education/i })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/\/education$/);
+    const announcer = page.locator('.route-announcer');
+    await expect(announcer).toHaveText(/Education/);
+    await expect(page.locator('#main-content')).toBeFocused();
+  });
+
+  test('skip link moves keyboard focus into the main content', async ({ page }) => {
+    await page.goto('/education');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: /skip to content/i })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#main-content')).toBeFocused();
+  });
 });

@@ -293,7 +293,7 @@ test.describe('Admin calendar view (/admin/calendar/:yyyyMm)', () => {
     await expect(page.getByRole('heading', { name: 'Calendar', level: 1 })).toBeVisible();
     // react-day-picker renders a real <table>. The weekday header row is
     // `aria-hidden` (each day button's own accessible name already
-    // spells out its weekday, e.g. "Saturday, August 1st, 2026") but
+    // spells out its weekday, e.g. "Saturday, August 1, 2026") but
     // still visible sighted users; the caption is a live region.
     await expect(page.locator('.admin-calendar-route__weekday').first()).toHaveText('Mo');
     // role=status only takes its accessible name from an explicit
@@ -329,7 +329,7 @@ test.describe('Admin calendar view (/admin/calendar/:yyyyMm)', () => {
     // The color isn't the only signal — the day button's own accessible
     // name carries the same information a screen reader can't see.
     await expect(
-      page.getByRole('button', { name: /August 5th, 2026 — High-spending day/ })
+      page.getByRole('button', { name: /August 5, 2026 — High-spending day/ })
     ).toBeVisible();
 
     // A month with no data at all shouldn't grow an empty legend
@@ -342,7 +342,7 @@ test.describe('Admin calendar view (/admin/calendar/:yyyyMm)', () => {
   test('selecting a day shows its transactions; selecting again collapses', async ({ page }) => {
     await page.goto('/admin/calendar/2026-08');
     await page.waitForLoadState('networkidle');
-    const aug1 = page.getByRole('button', { name: /Saturday, August 1st, 2026/ });
+    const aug1 = page.getByRole('button', { name: /Saturday, August 1, 2026/ });
 
     await aug1.click();
     await expect(page.getByRole('heading', { name: /Transactions — Aug 1, 2026/i })).toBeVisible();
@@ -357,7 +357,7 @@ test.describe('Admin calendar view (/admin/calendar/:yyyyMm)', () => {
     await page.goto('/admin/calendar/2026-08');
     await page.waitForLoadState('networkidle');
     // August 3rd has no transactions in the fixture.
-    await page.getByRole('button', { name: /Monday, August 3rd, 2026/ }).click();
+    await page.getByRole('button', { name: /Monday, August 3, 2026/ }).click();
     await expect(page.getByText(/nothing logged this day/i)).toBeVisible();
   });
 
@@ -369,12 +369,29 @@ test.describe('Admin calendar view (/admin/calendar/:yyyyMm)', () => {
     await expect(page).toHaveURL('/admin/calendar/2026-08');
   });
 
+  test('keyboard focus stays on "next month" across month changes', async ({ page }) => {
+    // Regression guard for RouteAnnouncer: in-content controls that change the path must
+    // keep focus (it only moves focus to <main> for navigation from outside the content).
+    await page.goto('/admin/calendar/2026-08');
+    const next = page.getByRole('button', { name: /next month/i });
+    // Retry the first press until hydration has attached the handler (an Enter on the
+    // server-rendered button before hydration does nothing).
+    await expect(async () => {
+      await next.focus();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL('/admin/calendar/2026-09', { timeout: 1_000 });
+    }).toPass();
+    await expect(next).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL('/admin/calendar/2026-10');
+  });
+
   test('prev/next navigation clears a selected day rather than leaving it stale', async ({
     page,
   }) => {
     await page.goto('/admin/calendar/2026-08');
     await page.waitForLoadState('networkidle');
-    await page.getByRole('button', { name: /August 5th, 2026/ }).click();
+    await page.getByRole('button', { name: /August 5, 2026/ }).click();
     await expect(page.getByRole('heading', { name: /Transactions — Aug 5, 2026/i })).toBeVisible();
 
     await page.getByRole('button', { name: /next month/i }).click();

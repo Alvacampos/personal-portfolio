@@ -42,6 +42,11 @@ concurrency:
   group: deploy-${{ github.ref }}
   cancel-in-progress: true
 
+# The deploy authenticates to Cloudflare with its own secret; the GitHub
+# token only needs to read the repo.
+permissions:
+  contents: read
+
 jobs:
   deploy:
     name: Build + deploy to Cloudflare Workers
@@ -70,14 +75,14 @@ jobs:
       # (UBP_USER / UBP_PASSWORD) are set once by hand with
       # `wrangler secret put … -c wrangler.ubp-sync.jsonc`.
       - name: Deploy UBP degree-sync Worker
-        uses: cloudflare/wrangler-action@v4
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3 — SHA-pinned: receives the Cloudflare deploy token
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy -c wrangler.ubp-sync.jsonc
 
       - name: Deploy to Cloudflare Workers
-        uses: cloudflare/wrangler-action@v4
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3 — SHA-pinned: receives the Cloudflare deploy token
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

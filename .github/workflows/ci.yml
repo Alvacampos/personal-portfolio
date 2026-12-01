@@ -10,7 +10,29 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Least privilege: CI only reads the repo. (The repo default is already
+# read-only; this keeps it that way if the setting ever changes.)
+permissions:
+  contents: read
+
 jobs:
+  # Resolve the installed @playwright/test version from the lockfile so the
+  # Playwright container image below can never drift from the package
+  # (a Dependabot bump of @playwright/test used to leave CI on a stale
+  # image whose browsers didn't match). No checkout of node_modules needed.
+  playwright-version:
+    name: Resolve Playwright version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.pw.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: pw
+        run: |
+          v=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")
+          echo "Playwright $v"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
   # ─── Fast fanout (A3 + A4) ─────────────────────────────────────────
   # Every downstream job restores `node_modules` from a lockfile-keyed
   # cache instead of doing its own `npm ci`. Cache-hit runs elide the
@@ -163,8 +185,9 @@ jobs:
     # ubuntu-latest's host filesystem (Ubuntu 24.04) ships subtly different
     # font rendering vs the jammy (22.04) image baselines were captured in;
     # without this container, the visual specs flake on ~0.3% pixel diffs.
+    needs: playwright-version
     container:
-      image: mcr.microsoft.com/playwright:v1.63.0-jammy
+      image: mcr.microsoft.com/playwright:v${{ needs.playwright-version.outputs.version }}-jammy
       options: --ipc=host
     steps:
       - uses: actions/checkout@v7

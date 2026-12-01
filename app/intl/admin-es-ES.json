@@ -78,5 +78,7 @@
   "LOCALE_TOGGLE_SWITCH_TO": "Cambiar a {locale}",
   "THEME_TOGGLE_TO_DARK": "Cambiar a modo oscuro",
   "THEME_TOGGLE_TO_LIGHT": "Cambiar a modo claro",
-  "LOCALE_TOGGLE_ACTIVE": "{current} seleccionado, cambiar a {next}"
+  "LOCALE_TOGGLE_ACTIVE": "{current} seleccionado, cambiar a {next}",
+  "ADMIN_CALENDAR_DAY_TODAY": "Hoy, {date}",
+  "ADMIN_CALENDAR_DAY_SELECTED": "{date}, seleccionado"
 }

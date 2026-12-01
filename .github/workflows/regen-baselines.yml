@@ -35,13 +35,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Resolve the installed @playwright/test version from the lockfile so the
+  # Playwright container image below can never drift from the package
+  # (a Dependabot bump of @playwright/test used to leave CI on a stale
+  # image whose browsers didn't match). No checkout of node_modules needed.
+  playwright-version:
+    name: Resolve Playwright version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.pw.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: pw
+        run: |
+          v=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")
+          echo "Playwright $v"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
   regen:
     name: Regenerate baselines
     runs-on: ubuntu-latest
-    # Same image and pinned version the CI gate uses, so baselines and
+    # Same image and version (from the lockfile) the CI gate uses, so baselines and
     # checks are pixel-identical by construction.
+    needs: playwright-version
     container:
-      image: mcr.microsoft.com/playwright:v1.63.0-jammy
+      image: mcr.microsoft.com/playwright:v${{ needs.playwright-version.outputs.version }}-jammy
       options: --ipc=host
     permissions:
       # Needed to push the regenerated PNGs back to the branch.

@@ -29,12 +29,14 @@ jobs:
   auto-merge:
     # Only run on Dependabot's own PRs — every other author is out
     # of scope.
-    if: github.actor == 'dependabot[bot]'
+    # Check the PR *author*, not just the actor: GitHub's guidance for
+    # pull_request_target, since the actor can differ from who opened the PR.
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Get PR metadata
         id: metadata
-        uses: dependabot/fetch-metadata@v3
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -46,5 +48,12 @@ jobs:
           steps.metadata.outputs.update-type == 'version-update:semver-minor'
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Merges made with GITHUB_TOKEN don't trigger other workflows, so
+          # auto-merged updates used to land on main with NO CI and NO deploy
+          # (how a broken react/react-dom pair and the React Router 8.5 chunk
+          # change reached main unnoticed). Add a fine-grained PAT (this repo:
+          # Contents + Pull requests read/write) as the *Dependabot* secret
+          # AUTOMERGE_TOKEN and merges run as you → CI + deploy fire on main.
+          # Falls back to GITHUB_TOKEN (old behaviour) until it exists.
+          GH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN || secrets.GITHUB_TOKEN }}
         run: gh pr merge --auto --squash "$PR_URL"
