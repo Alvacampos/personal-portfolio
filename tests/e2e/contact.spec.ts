@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test.describe('Contact (/contact)', () => {
   test('renders the page title, lead copy, and form fields', async ({ page }) => {

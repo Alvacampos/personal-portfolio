@@ -382,6 +382,8 @@ The hook installs automatically via `npm install` (the `prepare` script runs `si
 - Config: [playwright.config.ts](playwright.config.ts).
 - Two projects: `chromium` (Desktop Chrome) and `mobile` (Pixel 7 device emulation).
 - `webServer`: starts `npm run dev` on `http://localhost:8788` automatically (reuses an existing server in dev).
+- **Import `test` / `expect` from [tests/e2e/fixtures.ts](tests/e2e/fixtures.ts), not `@playwright/test`.** Its `page.goto` / `page.reload` wait for `<html data-hydrated>` (set by an effect in `app/root.tsx`'s `Layout`, so only after React hydrates). Interacting with server-rendered controls before hydration was the root cause of the old flaky admin/skills tests; a page that never hydrates now fails loudly at the navigation.
+- `vite.config.ts` `optimizeDeps.include` pre-bundles client deps that are only imported by some routes (timeline, recharts, react-day-picker, date-fns, react-intl). Without it a cold dev server re-optimizes mid-run and **force-reloads** the page under test. Add new route-only client deps there if a cold run logs "optimized dependencies changed. reloading".
 - `workers: 1`, `fullyParallel: false` — Vite dev's first-hit compile is slow under parallel load. Don't re-enable parallelism without switching to `npm run preview` (the built bundle).
 - Specs live in [tests/e2e/](tests/e2e/), one per route or concern: `home.spec.ts`, `skills.spec.ts`, `education.spec.ts`, `projects.spec.ts`, `contact.spec.ts`, `navbar.spec.ts`, `error.spec.ts`, `a11y.spec.ts`, plus `visual.spec.ts` for screenshot-diffs (see below).
 - Run: `npm run test:e2e` (both projects), `npm run test:e2e:ui` (Playwright UI mode), `--project=chromium` to limit.

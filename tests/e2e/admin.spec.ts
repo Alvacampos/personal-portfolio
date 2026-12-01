@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test.describe('Admin login (/admin)', () => {
   test('shows a sign-in button and no public NavBar', async ({ page }) => {
